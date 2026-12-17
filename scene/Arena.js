@@ -13,13 +13,15 @@ import Feedback from './Feedback'
 import { Game } from '../shared/game'
 import { integrate, stackHit, bodyHit } from '../shared/physics'
 import { STEP, radius, height, ballRadius, fling, clamp } from '../shared/rules'
-import { surface } from '../shared/arena'
+import { surface, use } from '../shared/arena'
+import { theme as themeOf } from './themes'
+import { scenes, grounds, Extras } from './places'
 import { runtime as r, receive, event, aiming, useUI } from '../client/runtime'
 import { bindControls } from '../client/controller'
 import { ambient, playMusic, setListener } from '../client/audio'
 
 const names = ['Ravi', 'Pinky', 'Golu', 'Chintu', 'Bunty', 'Munni', 'Sonu', 'Tinku']
-function Practice({ name, match }) {
+function Practice({ name, match, arena }) {
   const { rapier } = useRapier()
   const accumulator = useRef(0)
   useEffect(() => {
@@ -34,7 +36,7 @@ function Practice({ name, match }) {
       r.local = null
       g.dispose()
     }
-  }, [name, rapier, match])
+  }, [name, rapier, match, arena])
   useFrame((_, dt) => {
     if (!r.local || useUI.getState().blocked || r.local.phase === 'result') return
     accumulator.current += Math.min(0.12, dt)
@@ -72,9 +74,10 @@ function predict(start, s, out) {
   return [n, end]
 }
 const DOTS = 44
-function World() {
-  const env = useMemo(() => street(), []),
-    map = useMemo(() => court(), [])
+function World({ arena }) {
+  const env = useMemo(() => (scenes[arena] || street)(), [arena]),
+    map = useMemo(() => (grounds[arena] || court)(), [arena]),
+    theme = themeOf(arena)
   const pebbles = useMemo(() => Array.from({ length: 7 }, (_, i) => stone(i)), [])
   const mat = useMemo(() => new T.MeshLambertMaterial({ vertexColors: true }), [])
   const { gl, camera, setDpr } = useThree()
@@ -91,7 +94,7 @@ function World() {
   const history = useMemo(() => ({ list: Array.from({ length: 14 }, () => new T.Vector3()), head: 0, last: 0 }), [])
   const perf = useRef({ elapsed: 0, frames: 0, quality: Math.min(devicePixelRatio, 1.5) })
   useEffect(() => {
-    ambient(true)
+    ambient(true, arena)
     r.path = new Float32Array(MAX * 3)
     const unbind = bindControls(gl.domElement)
     return () => {
@@ -102,7 +105,7 @@ function World() {
       env.dispose()
       pebbles.forEach((p) => p.dispose())
     }
-  }, [gl, map, mat, env, pebbles])
+  }, [gl, map, mat, env, pebbles, arena])
   function arc(mesh, data, count, size, every) {
     let k = 0
     for (let i = every - 1; i < count && k < DOTS; i += every, k++) {
@@ -227,17 +230,17 @@ function World() {
   })
   return (
     <>
-      <color attach="background" args={['#ffe3c0']} />
-      <Sky />
-      <Cover />
-      <Bazaar />
-      <Life />
-      <fog attach="fog" args={['#ffe1bd', 16, 62]} />
-      <hemisphereLight args={['#cfe2ff', '#e8b384', 1.25]} />
+      <color attach="background" args={[theme.background]} />
+      <Sky theme={theme} />
+      <Cover arena={arena} />
+      {arena === 'gully' ? <Bazaar /> : <Extras arena={arena} theme={theme} />}
+      <Life arena={arena} theme={theme} />
+      <fog attach="fog" args={theme.fog} />
+      <hemisphereLight args={theme.hemi} />
       <directionalLight
-        position={[-13, 9.5, -7]}
-        intensity={2.9}
-        color="#ffd9a0"
+        position={theme.sun.position}
+        intensity={theme.sun.intensity}
+        color={theme.sun.color}
         castShadow
         shadow-mapSize={innerWidth > 800 ? [2048, 2048] : [1024, 1024]}
         shadow-radius={3}
@@ -300,6 +303,9 @@ function World() {
   )
 }
 export default function Arena({ practice, name, match }) {
+  const arena = useUI((s) => (practice ? s.practiceSettings.arena : s.room?.options.arena)) || 'gully'
+  // Prediction and the local practice game read the active collision layout.
+  use(arena)
   const [active, setActive] = useState(true)
   const [rest, setRest] = useState(false)
   const paused = useUI((s) =>
@@ -331,11 +337,11 @@ export default function Arena({ practice, name, match }) {
       frameloop={active && !rest && !paused ? 'always' : 'never'}
       gl={{ antialias: true, powerPreference: 'high-performance' }}
     >
-      <World />
+      <World key={arena} arena={arena} />
       <Feedback />
       {practice && (
         <Physics paused>
-          <Practice name={name} match={match} />
+          <Practice name={name} match={match} arena={arena} />
         </Physics>
       )}
     </Canvas>

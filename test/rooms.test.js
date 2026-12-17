@@ -110,3 +110,87 @@ test(
     }
   },
 )
+
+test('the host arranges teams and picks the arena in a private room', { timeout: 8000 }, async () => {
+  await rapier.init()
+  const http = createServer()
+  const host = new Server(http)
+  http.listen(0, '127.0.0.1')
+  await once(http, 'listening')
+  const cleanup = manage(host, rapier),
+    sockets = []
+  const connect = () => {
+    const s = io('http://127.0.0.1:' + http.address().port, { transports: ['websocket'], forceNew: true })
+    sockets.push(s)
+    return s
+  }
+  const until = (s, fn) =>
+    new Promise((resolve) => {
+      const listener = (room) => {
+        if (fn(room)) {
+          s.off('room', listener)
+          resolve(room)
+        }
+      }
+      s.on('room', listener)
+    })
+  try {
+    const [a, b, c] = [connect(), connect(), connect()]
+    a.emit('enter', { kind: 'create', name: 'Host' })
+    let room = (await once(a, 'room'))[0]
+    assert.equal(room.members[0].team, 0)
+    for (const s of [b, c]) {
+      const next = until(a, (r) => r.members.length === (s === b ? 2 : 3))
+      s.emit('enter', { kind: 'join', code: room.code, name: s === b ? 'B' : 'C' })
+      room = await next
+    }
+    assert.deepEqual(room.members.map((m) => m.team), [0, 1, 0])
+    const [, bee, cee] = room.members
+    // Guests cannot rearrange teams; the host can.
+    b.emit('team', { id: cee.id, team: 1 })
+    let moved = until(a, (r) => r.members[2].team === 1)
+    a.emit('team', { id: cee.id, team: 1 })
+    room = await moved
+    assert.deepEqual(room.members.map((m) => m.team), [0, 1, 1])
+    // Everyone on one side blocks the start until the host moves someone back.
+    moved = until(a, (r) => r.members.every((m) => m.team === 1))
+    a.emit('team', { id: room.members[0].id, team: 1 })
+    room = await moved
+    b.emit('ready', true)
+    c.emit('ready', true)
+    await until(a, (r) => r.members.slice(1).every((m) => m.ready))
+    a.emit('start')
+    await new Promise((r) => setTimeout(r, 150))
+    const check = once(a, 'room')
+    a.emit('ready', false)
+    assert.equal((await check)[0].playing, false)
+    moved = until(a, (r) => r.members[1].team === 0)
+    a.emit('team', { id: bee.id, team: 0 })
+    room = await moved
+    const arena = until(a, (r) => r.options.arena === 'beach')
+    a.emit('configure', { duration: 60, rounds: 2, attempts: 3, arena: 'beach' })
+    room = await arena
+    a.emit('configure', { duration: 60, rounds: 2, attempts: 3, arena: 'moon' })
+    b.emit('ready', true)
+    c.emit('ready', true)
+    await until(a, (r) => r.members.slice(1).every((m) => m.ready))
+    const begin = once(b, 'begin')
+    a.emit('start')
+    const [state] = await begin
+    assert.equal(state.arena, 'beach')
+    assert.deepEqual(state.players.map((p) => p.team), [1, 0, 1])
+    // Teams stay put once a match is running.
+    a.emit('shuffle')
+    a.emit('team', { id: bee.id, team: 1 })
+    await new Promise((r) => setTimeout(r, 120))
+    const ended = until(a, (r) => !r.playing)
+    a.emit('stop')
+    const after = await ended
+    assert.deepEqual(after.members.map((m) => m.team), [1, 0, 1])
+  } finally {
+    sockets.forEach((s) => s.disconnect())
+    host.disconnectSockets(true)
+    cleanup()
+    await host.close()
+  }
+})

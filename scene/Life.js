@@ -8,17 +8,34 @@ import { runtime as r } from '../client/runtime'
 const shirts = ['#e8442e', '#2a7fd4', '#f2b51d', '#3c9a55', '#d9579a', '#f4f0e2', '#7a4bb3', '#ef7f22', '#1f9c9b']
 const skins = ['#b96a42', '#8f5233', '#d39462', '#a35c38', '#c47a4c']
 const pants = ['#25324a', '#3b3b3b', '#5a4632', '#20406e']
-// Spectators sit on the side walls, on the end walls and stand on balconies.
-function audience() {
+// Spectators sit on the side walls, on the end walls and stand on balconies,
+// a school verandah, an office terrace or the sand, depending on the arena.
+function audience(arena) {
   const list = []
+  const facing = (k) => (k > 0 ? Math.PI : 0)
   for (const k of [-1, 1]) {
-    for (const z of [-6.6, -3.1, 0.5, 3.9, 7.2]) list.push({ x: k * 10.98, y: 0.9, z: z + Math.sin(z * 7) * 0.4, yaw: -k * Math.PI / 2, sit: true })
-    for (const x of k > 0 ? [-8.6, -1.6, 8.8] : [8.6, 0.9, -3.2]) list.push({ x, y: 1.18, z: k * 10.25, yaw: k > 0 ? Math.PI : 0, sit: true })
-    const heights = [7, 9, 5.6, 7, 4.8, 8.6, 6]
-    heights.forEach((h, i) => {
-      if (h < 5.2) return
-      for (const dx of [-1.25, 0.95]) list.push({ x: (i - 3) * 4.9 + dx, y: 3.29, z: k * 13.9, yaw: k > 0 ? Math.PI : 0 })
-    })
+    if (arena === 'beach') {
+      for (const z of [-6.2, -1.4, 3.6, 7.6]) list.push({ x: k * 11.7, y: 0, z: z + k * 0.6, yaw: -k * Math.PI / 2 })
+    } else for (const z of [-6.6, -3.1, 0.5, 3.9, 7.2]) list.push({ x: k * 10.98, y: 0.9, z: z + Math.sin(z * 7) * 0.4, yaw: -k * Math.PI / 2, sit: true })
+    if (arena !== 'beach' || k > 0) for (const x of k > 0 ? [-8.6, -1.6, 8.8] : [8.6, 0.9, -3.2]) list.push({ x, y: 1.18, z: k * 10.25, yaw: facing(k), sit: true })
+  }
+  if (arena === 'gully')
+    for (const k of [-1, 1]) {
+      const heights = [7, 9, 5.6, 7, 4.8, 8.6, 6]
+      heights.forEach((h, i) => {
+        if (h < 5.2) return
+        for (const dx of [-1.25, 0.95]) list.push({ x: (i - 3) * 4.9 + dx, y: 3.29, z: k * 13.9, yaw: facing(k) })
+      })
+    }
+  // Children lean on the verandah parapet upstairs and gather below.
+  if (arena === 'school') {
+    for (const x of [-15.5, -12, -8.5, -5.2, 5.4, 8.8, 12.2, 15.6]) list.push({ x, y: 4.1, z: -14, yaw: 0 })
+    for (const x of [-10.2, 7.6]) list.push({ x, y: 0.6, z: -14.4, yaw: 0 })
+  }
+  if (arena === 'office') for (const x of [-11, -7.4, -3.6, 2.2, 6, 10.2]) list.push({ x, y: 4.64, z: -14.3, yaw: 0 })
+  if (arena === 'beach') {
+    for (const x of [-7.2, -2.4, 4.8, 8.4]) list.push({ x, y: 0, z: -10.9, yaw: 0 })
+    for (const x of [-4.2, 2.6, 6.2]) list.push({ x, y: 1.06, z: 11.5, yaw: Math.PI })
   }
   return list.map((p, i) => ({
     ...p,
@@ -45,8 +62,8 @@ function geometry() {
   ])
   return { torso, head, hair, arm, sit, stand }
 }
-function Crowd() {
-  const people = useMemo(audience, [])
+function Crowd({ arena }) {
+  const people = useMemo(() => audience(arena), [arena])
   const geo = useMemo(geometry, [])
   const refs = useRef({})
   const temp = useMemo(() => new T.Object3D(), [])
@@ -200,8 +217,8 @@ function Kites() {
   ))
 }
 
-// A small flock of pigeons circling the lane.
-function Birds() {
+// A small flock circling the court: pigeons, or gulls at the beach.
+function Birds({ colors }) {
   const count = 11
   const body = useRef(),
     wings = useRef()
@@ -243,10 +260,10 @@ function Birds() {
   return (
     <>
       <instancedMesh ref={body} args={[geo.b, null, count]} frustumCulled={false}>
-        <meshLambertMaterial color="#6f7584" />
+        <meshLambertMaterial color={colors[0]} />
       </instancedMesh>
       <instancedMesh ref={wings} args={[geo.w, null, count * 2]} frustumCulled={false}>
-        <meshLambertMaterial color="#8d93a3" side={T.DoubleSide} />
+        <meshLambertMaterial color={colors[1]} side={T.DoubleSide} />
       </instancedMesh>
     </>
   )
@@ -294,7 +311,7 @@ function animals() {
   }
   return { cow: cow.build(), head: head.build(), tail: tail.build(), dog: dog.build(), dogHead: dogHead.build() }
 }
-function Animals() {
+function Animals({ cow, dog }) {
   const geo = useMemo(animals, [])
   const head = useRef(),
     tail = useRef(),
@@ -304,17 +321,20 @@ function Animals() {
     const t = clock.elapsedTime
     // Graze for a while, look up, chew.
     const graze = (Math.sin(t * 0.23) + 1) / 2
-    head.current.rotation.x = 0.15 + graze * 0.85 + Math.sin(t * 6) * 0.03 * (1 - graze)
-    head.current.rotation.y = Math.sin(t * 0.31) * 0.35 * (1 - graze)
-    tail.current.rotation.z = Math.sin(t * 2.1) * 0.35
-    tail.current.rotation.x = 0.25 + Math.sin(t * 1.3) * 0.1
+    if (head.current) {
+      head.current.rotation.x = 0.15 + graze * 0.85 + Math.sin(t * 6) * 0.03 * (1 - graze)
+      head.current.rotation.y = Math.sin(t * 0.31) * 0.35 * (1 - graze)
+      tail.current.rotation.z = Math.sin(t * 2.1) * 0.35
+      tail.current.rotation.x = 0.25 + Math.sin(t * 1.3) * 0.1
+    }
+    if (!dogHead.current) return
     const alert = r.cheer ? Math.max(0, 1 - (performance.now() - r.cheer) / 2500) : 0
     dogHead.current.rotation.y = Math.sin(t * 0.4) * 0.6 * (1 - alert) + alert * 0.9
     dogHead.current.rotation.z = Math.sin(t * 0.9) * 0.1 + alert * Math.sin(t * 20) * 0.08
   })
   return (
     <>
-      <group position={[12.55, 0, 3.6]} rotation-y={Math.PI * 1.08}>
+      {cow && <group position={[cow[0], 0, cow[1]]} rotation-y={cow[2]}>
         <mesh geometry={geo.cow} castShadow receiveShadow>
           <meshLambertMaterial vertexColors />
         </mesh>
@@ -328,8 +348,8 @@ function Animals() {
             <meshLambertMaterial vertexColors />
           </mesh>
         </group>
-      </group>
-      <group position={[-12.1, 0, -1.6]} rotation-y={Math.PI / 2}>
+      </group>}
+      {dog && <group position={[dog[0], 0, dog[1]]} rotation-y={dog[2]}>
         <mesh geometry={geo.dog} castShadow>
           <meshLambertMaterial vertexColors />
         </mesh>
@@ -338,21 +358,23 @@ function Animals() {
             <meshLambertMaterial vertexColors />
           </mesh>
         </group>
-      </group>
+      </group>}
     </>
   )
 }
 
-// Steam from the chai stall kettle.
-function Steam() {
-  const count = 9,
+// Steam from a chai kettle, a coffee machine or a corn brazier.
+function Steam({ sources }) {
+  const each = 9,
+    count = each * sources.length,
     ref = useRef()
   const temp = useMemo(() => new T.Object3D(), [])
   useFrame(({ clock }) => {
     const t = clock.elapsedTime
     for (let i = 0; i < count; i++) {
-      const f = (t * 0.45 + i / count) % 1
-      temp.position.set(-6.32 + Math.sin(t + i) * 0.1 * f, 1.62 + f * 1.05, -10.2 + Math.cos(t * 0.7 + i) * 0.08 * f)
+      const [x, y, z] = sources[Math.floor(i / each)]
+      const f = (t * 0.45 + (i % each) / each) % 1
+      temp.position.set(x + Math.sin(t + i) * 0.1 * f, y + f * 1.05, z + Math.cos(t * 0.7 + i) * 0.08 * f)
       temp.scale.setScalar(0.06 + f * 0.22 * (1 - f * 0.6))
       temp.updateMatrix()
       ref.current.setMatrixAt(i, temp.matrix)
@@ -366,14 +388,14 @@ function Steam() {
     </instancedMesh>
   )
 }
-export default function Life() {
+export default function Life({ arena, theme }) {
   return (
     <>
-      <Crowd />
-      <Kites />
-      <Birds />
-      <Animals />
-      <Steam />
+      <Crowd arena={arena} />
+      {theme.kites && <Kites />}
+      <Birds colors={theme.birds} />
+      {(theme.cow || theme.dog) && <Animals cow={theme.cow} dog={theme.dog} />}
+      {theme.steam.length > 0 && <Steam sources={theme.steam} />}
     </>
   )
 }

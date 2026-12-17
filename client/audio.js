@@ -66,6 +66,8 @@ function noise(duration, delay = 0, type = 'bandpass', f = 1000, q = 1, gain = 0
     env = ctx.createGain(),
     start = ctx.currentTime + delay
   src.buffer = noiseBuffer
+  // Loop so bursts longer than the two-second buffer don't cut off early.
+  src.loop = true
   filter.type = type
   filter.Q.value = q
   filter.frequency.setValueAtTime(f, start)
@@ -296,50 +298,140 @@ export function crowd(level = 1) {
   }
 }
 
-// Street life: traffic rumble, rickshaw horns, a bicycle bell, crows and birds.
-export function ambient(active) {
+// A bed of filtered noise plus occasional sounds that place the arena: the
+// lane's traffic, a school bell, an office campus, or waves and gulls.
+function bell(at, strikes = 6) {
+  for (let i = 0; i < strikes; i++)
+    [880, 1320, 2290, 3110].forEach((f, k) => tone(f, f * 0.998, 1.1, i * 0.42, 'sine', 0.05 / (k + 1), at, 0.002))
+}
+function gull(at) {
+  for (let i = 0; i < 2 + Math.floor(Math.random() * 3); i++) {
+    tone(1650, 980, 0.32, i * 0.38, 'sawtooth', 0.022, at, 0.02)
+    tone(2300, 1500, 0.3, i * 0.38, 'triangle', 0.02, at, 0.02)
+  }
+}
+const scapes = {
+  gully: {
+    bed: [['lowpass', 220, 0.11]],
+    events: [
+      () => {
+        const far = spot({ x: (Math.random() - 0.5) * 50, z: Math.random() < 0.5 ? -26 : 26 }, 0.6)
+        for (const d of [0, 0.22]) {
+          tone(415, 415, 0.17, d, 'square', 0.06, far)
+          tone(470, 470, 0.17, d, 'square', 0.04, far)
+        }
+      },
+      () => {
+        const far = spot({ x: 20, z: (Math.random() - 0.5) * 30 }, 0.7)
+        for (const d of [0, 0.3]) [2100, 2690, 5350].forEach((f, i) => tone(f, f, 0.5, d, 'sine', 0.05 - i * 0.012, far, 0.002))
+      },
+      () => {
+        const far = spot({ x: (Math.random() - 0.5) * 30, z: -20 }, 0.8)
+        for (let i = 0; i < 2 + Math.floor(Math.random() * 2); i++) {
+          tone(560, 430, 0.24, i * 0.36, 'sawtooth', 0.035, far, 0.02)
+          noise(0.2, i * 0.36, 'bandpass', 1500, 3, 0.05, far)
+        }
+      },
+      () => sound('bird'),
+    ],
+  },
+  school: {
+    // Distant chatter from the classrooms and a little traffic.
+    bed: [
+      ['bandpass', 900, 0.035, 1.4],
+      ['lowpass', 180, 0.05],
+    ],
+    events: [
+      () => bell(spot({ x: -4.8, z: -14 }, 0.9), 5 + Math.floor(Math.random() * 4)),
+      () => {
+        const far = spot({ x: 18, z: (Math.random() - 0.5) * 20 }, 0.7)
+        for (const d of [0, 0.3]) [2100, 2690, 5350].forEach((f, i) => tone(f, f, 0.5, d, 'sine', 0.05 - i * 0.012, far, 0.002))
+      },
+      () => crowd(0.35),
+      () => sound('bird'),
+      () => sound('bird'),
+    ],
+  },
+  office: {
+    // Air handling hum, a soft car horn in the car park, a lift chime.
+    bed: [
+      ['lowpass', 140, 0.08],
+      ['bandpass', 2400, 0.012, 0.8],
+    ],
+    events: [
+      () => {
+        const far = spot({ x: (Math.random() - 0.5) * 30, z: 18 }, 0.7)
+        tone(392, 392, 0.22, 0, 'square', 0.035, far)
+        tone(494, 494, 0.22, 0, 'square', 0.025, far)
+      },
+      () => {
+        const far = spot({ x: 0, z: -16 }, 0.8)
+        tone(1318, 1318, 0.9, 0, 'sine', 0.05, far, 0.004)
+        tone(1046, 1046, 1.1, 0.28, 'sine', 0.05, far, 0.004)
+      },
+      () => {
+        const far = spot({ x: -14, z: (Math.random() - 0.5) * 12 }, 0.8)
+        for (let i = 0; i < 3; i++) noise(0.05, i * 0.11, 'bandpass', 3200, 6, 0.06, far)
+      },
+      () => sound('bird'),
+    ],
+  },
+  beach: {
+    // Surf: low noise that swells and falls with the waves.
+    bed: [
+      ['lowpass', 520, 0.09, 0.7, 0.085],
+      ['highpass', 3800, 0.012],
+    ],
+    events: [
+      () => gull(spot({ x: (Math.random() - 0.5) * 30, z: -14 - Math.random() * 10 }, 0.9)),
+      () => gull(spot({ x: (Math.random() - 0.5) * 30, z: -8 }, 0.9)),
+      () => noise(2.6, 0, 'lowpass', 1500, 0.7, 0.14, spot({ x: (Math.random() - 0.5) * 20, z: -14 }, 1), 280, 0.7),
+      () => {
+        const far = spot({ x: -14, z: (Math.random() - 0.5) * 14 }, 0.8)
+        for (let i = 0; i < 6; i++) tone(2637, 2637, 0.12, i * 0.09, 'sine', 0.03, far, 0.002)
+      },
+    ],
+  },
+}
+export function ambient(active, arena = 'gully') {
   if (ambience) {
     clearTimeout(ambience.timer)
     ambience.stop()
     ambience = null
   }
   if (!active || !ctx) return
-  const rumble = ctx.createBufferSource(),
-    filter = ctx.createBiquadFilter(),
-    gain = ctx.createGain()
-  rumble.buffer = noiseBuffer
-  rumble.loop = true
-  filter.type = 'lowpass'
-  filter.frequency.value = 220
-  gain.gain.value = 0.11
-  rumble.connect(filter).connect(gain).connect(sfx)
-  rumble.start()
-  const events = [
-    () => {
-      const far = spot({ x: (Math.random() - 0.5) * 50, z: Math.random() < 0.5 ? -26 : 26 }, 0.6)
-      for (const d of [0, 0.22]) {
-        tone(415, 415, 0.17, d, 'square', 0.06, far)
-        tone(470, 470, 0.17, d, 'square', 0.04, far)
-      }
-    },
-    () => {
-      const far = spot({ x: 20, z: (Math.random() - 0.5) * 30 }, 0.7)
-      for (const d of [0, 0.3]) [2100, 2690, 5350].forEach((f, i) => tone(f, f, 0.5, d, 'sine', 0.05 - i * 0.012, far, 0.002))
-    },
-    () => {
-      const far = spot({ x: (Math.random() - 0.5) * 30, z: -20 }, 0.8)
-      for (let i = 0; i < 2 + Math.floor(Math.random() * 2); i++) {
-        tone(560, 430, 0.24, i * 0.36, 'sawtooth', 0.035, far, 0.02)
-        noise(0.2, i * 0.36, 'bandpass', 1500, 3, 0.05, far)
-      }
-    },
-    () => sound('bird'),
-  ]
+  const scape = scapes[arena] || scapes.gully
+  const sources = scape.bed.map(([type, f, level, q = 1, swell = 0]) => {
+    const src = ctx.createBufferSource(),
+      filter = ctx.createBiquadFilter(),
+      gain = ctx.createGain()
+    src.buffer = noiseBuffer
+    src.loop = true
+    filter.type = type
+    filter.frequency.value = f
+    filter.Q.value = q
+    gain.gain.value = level
+    src.connect(filter).connect(gain).connect(sfx)
+    src.start()
+    let lfo
+    if (swell) {
+      lfo = ctx.createOscillator()
+      const depth = ctx.createGain()
+      lfo.frequency.value = 0.11
+      depth.gain.value = swell
+      lfo.connect(depth).connect(gain.gain)
+      lfo.start()
+    }
+    return () => {
+      src.stop()
+      lfo?.stop()
+    }
+  })
   const next = () => {
-    if (live()) events[Math.floor(Math.random() * events.length)]()
+    if (live()) scape.events[Math.floor(Math.random() * scape.events.length)]()
     ambience.timer = setTimeout(next, 4500 + Math.random() * 7000)
   }
-  ambience = { stop: () => rumble.stop(), timer: setTimeout(next, 2500) }
+  ambience = { stop: () => sources.forEach((stop) => stop()), timer: setTimeout(next, 2500) }
 }
 
 // ---- Background music --------------------------------------------------

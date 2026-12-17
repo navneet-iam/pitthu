@@ -61,7 +61,7 @@ layout('beach',(add,s)=>{
   add('post',7.2*s,-3.3*s,.12,.12,2.15)
   add('lounger',7.2*s,-4.3*s,1.9,.7,.5)
   add('kulfi',4.9*s,-3*s,.9,1.3,1.25)
-  add('boat',6.4*s,3.7*s,3.8,1.3,1.05)
+  add('boat',6.4*s,3.7*s,3.8,1.3,.86)
   add('bhel',-3.8*s,7.3*s,2.45,1.22,1.18)
   // Volleyball net: it stops the ball, and you can duck under it.
   add('net',8.9*s,6*s,.06,3.4,2.25,1.2)

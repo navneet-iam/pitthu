@@ -21,7 +21,8 @@ function balance(room) {
 }
 function place(room, m) {
   if (room.public) return balance(room)
-  m.team = count(room, 1) < count(room, 0) ? 1 : 0
+  const [gold, blue] = [0, 1].map((t) => room.members.filter((o) => o !== m && o.team === t).length)
+  m.team = blue < gold ? 1 : 0
 }
 export function manage(io, rapier) {
   const rooms = new Map(),

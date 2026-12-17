@@ -762,3 +762,30 @@ label.row input{grid-column:1/-1;margin:0;padding:0;accent-color:#ffca26;backgro
 @media (max-width:650px),(max-height:540px){.emotes button{width:36px;height:36px;font-size:17px}.keys{display:none}}
 .count{top:13%}
 .lockPrompt{top:21%}
+
+/* ---- Arena picker and team arrangement ---- */
+.arenas{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:14px 0 4px}
+.panel.lobby{width:min(500px,94vw)}
+.arena{position:relative;display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;gap:2px;min-height:86px;padding:9px 10px;border-radius:12px;border:2px solid #ffffff22;text-align:left;color:#fff;overflow:hidden;text-shadow:0 1px 3px #000a;transition:transform .12s,border-color .12s}
+.arena b{font:800 15px/1.05 Barlow,sans-serif;letter-spacing:.01em}
+.arena small{font:600 11px/1.2 Barlow,sans-serif;opacity:.92}
+.arena:hover{transform:translateY(-2px)}
+.arena.on{border-color:var(--gold);box-shadow:0 0 0 2px #ffd23a55,0 6px 18px #0006}
+.arena.on:after{content:'✓';position:absolute;right:8px;top:6px;width:22px;height:22px;border-radius:50%;background:var(--gold);color:#1a1a1a;font:900 14px/22px Barlow,sans-serif;text-align:center;text-shadow:none}
+.arena.gully{background:linear-gradient(160deg,#ffcf8a 0%,#e98a52 45%,#8c3f27 100%)}
+.arena.gully:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,#00000000 0 18px,#ffffff22 18px 22px),linear-gradient(0deg,#00000066,#0000 70%)}
+.arena.school{background:linear-gradient(170deg,#a9d4ff 0%,#f1d98f 46%,#b66c43 100%)}
+.arena.school:before{content:'';position:absolute;inset:0;background:linear-gradient(0deg,#00000066,#0000 70%),linear-gradient(90deg,#ff9933 0 33%,#fff 33% 66%,#138808 66%) top/100% 5px no-repeat}
+.arena.office{background:linear-gradient(170deg,#cfe6ff 0%,#3d6c94 45%,#2b4a63 70%,#3e7f6f 100%)}
+.arena.office:before{content:'';position:absolute;inset:0;background:repeating-linear-gradient(0deg,#ffffff00 0 9px,#ffffff30 9px 11px),linear-gradient(0deg,#00000066,#0000 70%)}
+.arena.beach{background:linear-gradient(180deg,#5d63a8 0%,#ff9e6b 38%,#2b8aa0 58%,#e9cc96 76%)}
+.arena.beach:before{content:'';position:absolute;left:58%;top:24%;width:20px;height:20px;border-radius:50%;background:#ffe3a3;box-shadow:0 0 18px 6px #ffb46e}
+.arena>*{position:relative}
+.lobby .row span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lobby .row small{margin-left:8px}
+.swap{display:inline-flex;align-items:center;gap:4px;margin-left:10px;padding:5px 9px;border-radius:8px;background:#ffffff14;border:1px solid #ffffff2a;color:#d8e8ff;font:700 12px Barlow,sans-serif;text-transform:uppercase}
+.swap:hover:not(:disabled){background:#ffffff26;color:#fff}
+.swap:disabled{opacity:.35;cursor:default}
+.team h3 small{font-size:12px;color:#b7cce5;margin-left:6px}
+.panel .shuffle{display:flex;align-items:center;justify-content:center;gap:8px;font-size:16px;padding:10px 0 0}
+@media(max-width:650px){.arena{min-height:64px}}

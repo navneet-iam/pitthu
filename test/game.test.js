@@ -3,7 +3,9 @@ import assert from 'node:assert/strict'
 import rapier from '@dimforge/rapier3d-compat'
 import { Game } from '../shared/game.js'
 import { distance, RULES, center,height,fling,move,idle } from '../shared/rules.js'
-import { obstacles,canStand } from '../shared/arena.js'
+import { layouts,canStand,arenas,inside,tall,use } from '../shared/arena.js'
+import { integrate } from '../shared/physics.js'
+const obstacles=layouts.gully
 await rapier.init()
 const fresh = () =>
   new Game(rapier, [
@@ -47,9 +49,8 @@ test('seven physical pickups, ordered rebuild, role swap and match finish', () =
         .filter((s) => s.state === 'loose')
         .sort((s, t) => distance(s, a) - distance(t, a))[0]
       if (!t) break
+      // Walking onto a loose stone picks it up without a button press.
       run(g, a, t)
-      assert.equal(a.carry,null)
-      g.command(a,{type:'pickup'})
       g.step()
     }
     if (g.phase !== 'chase') break
@@ -136,10 +137,12 @@ test('ball hits cover, attackers can dodge by jumping and only defenders pick up
   g.ball={x:2,y:.65,z:4,vx:0,vy:0,vz:0,live:true,age:1}
   g.step()
   assert.equal(a.out,false)
-  b.x=2;b.z=4
+  // The attacker standing on the ball can't take it; a defender scoops it up.
+  Object.assign(a,{y:0,vy:0})
   g.ball.live=false;g.step()
   assert.ok(!g.ball.owner)
-  g.command(b,{type:'pickup'});g.step()
+  b.x=2.3;b.z=4
+  g.step()
   assert.equal(g.ball.owner,b.id)
 })
 test('round options, gesture cooldown and smaller tower',()=>{
@@ -226,4 +229,48 @@ test('every gesture is accepted, also during the countdown',()=>{
     assert.equal(p.emote,name)
     step(g,100)
   }
+})
+
+test('every arena layout is mirrored, clear of spawns and the tower, and inside the court',()=>{
+  const spawns=[[0,6],[-3,6],[3,6],[6,6],[2.15,-5],[-2.15,-5],[5.6,-5],[-5.6,-5]]
+  for(const name of arenas){
+    const list=layouts[name]
+    for(const o of list){
+      assert.ok(list.some(m=>m.kind===o.kind&&Math.abs(m.x+o.x)<1e-9&&Math.abs(m.z+o.z)<1e-9),name+' '+o.kind+' has a mirror')
+      assert.ok(Math.abs(o.x)+o.w/2<=10.2&&Math.abs(o.z)+o.d/2<=9.2,name+' '+o.kind+' inside the court')
+      assert.ok(Math.hypot(Math.max(0,Math.abs(o.x)-o.w/2),Math.max(0,Math.abs(o.z)-o.d/2))>1.6,name+' '+o.kind+' clear of the tower')
+      for(const [x,z] of spawns)if(o.bottom<1.87)assert.ok(!inside({x,z},o,.24),name+' spawn '+x+','+z+' clear of '+o.kind)
+    }
+  }
+})
+test('bot matches finish in every arena and nobody ends up inside cover',()=>{
+  for(const arena of arenas){
+    const roster=[0,1,2,3,4,5].map(i=>({id:'p'+i,name:'P'+i,team:i%2,bot:true}))
+    const g=new Game(rapier,roster,()=>{},{arena,duration:30,rounds:2})
+    assert.equal(g.snapshot().arena,arena)
+    for(let i=0;i<60*80&&g.phase!=='result';i++){
+      g.step()
+      if(i%7)continue
+      for(const p of g.players)for(const o of layouts[arena])
+        assert.ok(!(inside(p,o,.2)&&p.y<o.top-.02&&p.y+tall(p)>o.bottom+.02),arena+': '+p.id+' inside '+o.kind)
+    }
+    assert.equal(g.phase,'result',arena+' match finished')
+    g.dispose()
+  }
+  use('gully')
+})
+test('the ball dies in beach sand and bounces higher on the office court',()=>{
+  const apex=name=>{
+    use(name)
+    const b={x:0,y:2.5,z:0,vx:0,vy:0,vz:0}
+    let falling=true,top=0
+    for(let i=0;i<240;i++){
+      integrate(b)
+      if(falling&&b.vy>0)falling=false
+      if(!falling)top=Math.max(top,b.y)
+    }
+    return top
+  }
+  const beach=apex('beach'),office=apex('office'),gully=apex('gully')
+  assert.ok(beach<gully&&gully<office,[beach,gully,office].join())
 })

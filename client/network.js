@@ -70,22 +70,22 @@ export function enter(kind, name, code) {
     r.id = 'you'
     reset()
     set({ mode: 'practice', error: '' })
-  } else if (socket.connected) socket.emit('enter', { kind, name, code })
+  } else if (socket?.connected) socket.emit('enter', { kind, name, code })
   else set({ error: 'Server unavailable. Try practice while we reconnect.' })
 }
 export function ready(value) {
-  socket.emit('ready', value)
+  socket?.emit('ready', value)
 }
 export function leave() {
   sessionStorage.removeItem('session')
-  if (socket.connected) socket.emit('leave')
+  if (socket?.connected) socket.emit('leave')
   reset()
   set({ mode: 'home', room: null, error: '', blocked: false })
 }
 
-export function configure(options){socket.emit('configure',options)}
-export function start(){socket.emit('start')}
-export function pause(value){if(socket.connected)socket.emit('pause',value)}
-export function stop(){if(socket.connected)socket.emit('stop')}
-export function team(id,side){if(socket.connected)socket.emit('team',{id,team:side})}
-export function shuffle(){if(socket.connected)socket.emit('shuffle')}
+export function configure(options){socket?.emit('configure',options)}
+export function start(){socket?.emit('start')}
+export function pause(value){if(socket?.connected)socket.emit('pause',value)}
+export function stop(){if(socket?.connected)socket.emit('stop')}
+export function team(id,side){if(socket?.connected)socket.emit('team',{id,team:side})}
+export function shuffle(){if(socket?.connected)socket.emit('shuffle')}
