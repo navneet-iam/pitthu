@@ -7,7 +7,7 @@ import Hud from '../client/Hud'
 import { connect } from '../client/network'
 import { useUI, set, reset } from '../client/runtime'
 import { unlock, volume, sound as play } from '../client/audio'
-import { arenas } from '../shared/arena'
+import { settings } from '../shared/rules'
 const Arena = dynamic(() => import('../scene/Arena'), { ssr: false })
 export default function Page() {
   const mode = useUI((s) => s.mode),
@@ -26,13 +26,22 @@ export default function Page() {
     set({
       music: localStorage.music !== 'off',
       invert: localStorage.invert === 'on',
+      motion: localStorage.motion == null
+        ? (matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 0.7)
+        : Math.max(0, Math.min(1, Number(localStorage.motion) || 0)),
       sensitivity: Math.min(2.5, Math.max(0.3, Number(localStorage.sensitivity) || 1)),
     })
     try {
-      const saved = JSON.parse(localStorage.practice || '{}'),
-        base = practiceDefaults()
-      for (const key in base) if (Number.isFinite(saved[key])) base[key] = saved[key]
-      if (arenas.includes(saved.arena)) base.arena = saved.arena
+      const saved = JSON.parse(localStorage.practice || '{}')
+      const options = settings({
+        autoPick: localStorage.autoPick !== 'off',
+        autoStack: localStorage.autoStack !== 'off',
+        stoneKey: localStorage.stoneKey,
+        ...saved,
+      })
+      const base = { ...practiceDefaults(), ...options }
+      if ([1, 2, 3, 4].includes(saved?.team)) base.team = saved.team
+      if ([0, 1, 2].includes(saved?.skill)) base.skill = saved.skill
       set({ practiceSettings: base })
     } catch {
       localStorage.removeItem('practice')

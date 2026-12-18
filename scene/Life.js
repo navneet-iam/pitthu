@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { useFrame } from '@react-three/fiber'
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
-import { builder } from './environment'
+import { builder, trees } from './environment'
 import { runtime as r } from '../client/runtime'
 
 const shirts = ['#e8442e', '#2a7fd4', '#f2b51d', '#3c9a55', '#d9579a', '#f4f0e2', '#7a4bb3', '#ef7f22', '#1f9c9b']
@@ -47,19 +47,30 @@ function audience(arena) {
   }))
 }
 function geometry() {
-  const torso = new T.CylinderGeometry(0.16, 0.19, 0.56, 8).translate(0, 0.28, 0)
-  const head = new T.SphereGeometry(0.13, 10, 8)
-  const hair = new T.SphereGeometry(0.138, 10, 6, 0, Math.PI * 2, 0, Math.PI * 0.55).translate(0, 0.012, -0.008)
-  const arm = new T.CylinderGeometry(0.045, 0.04, 0.5, 6).translate(0, -0.25, 0)
-  const sit = mergeGeometries([
-    new T.BoxGeometry(0.34, 0.14, 0.42).translate(0, 0.02, 0.19),
-    new T.BoxGeometry(0.13, 0.48, 0.13).translate(-0.09, -0.22, 0.38),
-    new T.BoxGeometry(0.13, 0.48, 0.13).translate(0.09, -0.22, 0.38),
+  const oval = (x,y,z,w,h,d) => new T.SphereGeometry(1,8,6).scale(w,h,d).translate(x,y,z)
+  const torso = mergeGeometries([
+    new T.CylinderGeometry(.194,.153,.49,10).scale(1,1,.72).translate(0,.23,0),
+    oval(0,.47,0,.222,.104,.135),
+    ...[-1,1].map(k=>oval(k*.197,.466,0,.072,.1,.089))
   ])
-  const stand = mergeGeometries([
-    new T.CylinderGeometry(0.075, 0.06, 0.86, 6).translate(-0.09, 0.43, 0),
-    new T.CylinderGeometry(0.075, 0.06, 0.86, 6).translate(0.09, 0.43, 0),
+  const head = mergeGeometries([oval(0,0,0,.101,.137,.114),oval(0,-.015,.11,.019,.031,.024),
+    new T.CylinderGeometry(.055,.068,.117,8).translate(0,-.115,0)])
+  const hair = mergeGeometries([
+    oval(0,.084,-.009,.112,.083,.127),oval(0,.036,-.064,.107,.104,.068),
+    ...[-1,1].flatMap(k=>[oval(k*.039,.006,.105,.013,.008,.008),oval(k*.04,.025,.1,.028,.005,.009)])
   ])
+  const arm = mergeGeometries([
+    new T.CylinderGeometry(.051,.033,.514,8).translate(0,-.277,0),
+    oval(0,-.535,0,.039,.073,.05)])
+  const sit = mergeGeometries([-1,1].flatMap(k=>[
+    oval(k*.093,0,.18,.09,.089,.284),
+    new T.CylinderGeometry(.072,.045,.43,8).translate(k*.093,-.205,.38),
+    oval(k*.093,-.425,.414,.065,.055,.119)
+  ]))
+  const stand = mergeGeometries([-1,1].flatMap(k=>[
+    new T.CylinderGeometry(.086,.051,.825,8).translate(k*.09,.45,0),
+    oval(k*.09,.057,.042,.073,.055,.128)
+  ]))
   return { torso, head, hair, arm, sit, stand }
 }
 function Crowd({ arena }) {
@@ -116,7 +127,11 @@ function Crowd({ arena }) {
       const yaw = temp.rotation.y,
         top = p.y + hip + hop + bob + 0.56 * p.scale
       temp.position.y = top + 0.15 * p.scale
-      temp.rotation.set(Math.sin(t * 0.8 + p.seed) * 0.12, yaw + Math.sin(t * 0.3 + p.seed * 2) * 0.4, 0)
+      const ball = r.state?.ball
+      const bearing = ball ? Math.atan2(ball.x-p.x,ball.z-p.z)-yaw : 0
+      const focus = T.MathUtils.clamp(Math.atan2(Math.sin(bearing),Math.cos(bearing)),-.72,.72)
+      const tilt = ball ? Math.atan2(temp.position.y-ball.y,Math.hypot(ball.x-p.x,ball.z-p.z)) : 0
+      temp.rotation.set(Math.min(.42,tilt)*.7 + Math.sin(t*.8+p.seed)*.065, yaw+focus*.8, 0)
       temp.updateMatrix()
       m.head.setMatrixAt(i, temp.matrix)
       m.hair.setMatrixAt(i, temp.matrix)
@@ -388,10 +403,80 @@ function Steam({ sources }) {
     </instancedMesh>
   )
 }
+// All the trees share a crown. Each leaf is two triangles, with different
+// lengths and angles to break up the silhouette in the sun.
+function canopy() {
+  const positions = [],
+    colors = []
+  const tint = new T.Color()
+  for (let i = 0; i < 1700; i++) {
+    const k = i % 10,
+      a = k * 2.4,
+      b = i * 2.39996
+    const y = Math.sin(i * 4.51),
+      radius = Math.sqrt(1 - y * y)
+    const x = 1.4 * Math.cos(a) + 1.34 * radius * Math.cos(b)
+    const z = 1.4 * Math.sin(a) + 1.34 * radius * Math.sin(b)
+    const h = 1.4 + (k % 3) * 0.76 + 1.21 * y
+    const dx = 0.16 * Math.sin(b),
+      dz = -0.16 * Math.cos(b),
+      lift = Math.cos(i * 4.2) * 0.15
+    positions.push(
+      x + dx,
+      h + lift,
+      z + dz,
+      x + dz * 0.47,
+      h + 0.06,
+      z - dx * 0.47,
+      x - dx,
+      h - lift,
+      z - dz,
+      x - dx,
+      h - lift,
+      z - dz,
+      x - dz * 0.47,
+      h - 0.06,
+      z + dx * 0.47,
+      x + dx,
+      h + lift,
+      z + dz,
+    )
+    tint.set(['#628738', '#83a838', '#437d36', '#91af40', '#b6be51'][i % 5]).multiplyScalar(0.93 + 0.3 * y)
+    for (let j = 0; j < 6; j++) colors.push(tint.r, tint.g, tint.b)
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(positions, 3))
+  geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3))
+  geo.computeVertexNormals()
+  return geo
+}
+
+function TreeTops() {
+  const mesh = useRef()
+  const geo = useMemo(canopy, [])
+  const temp = useMemo(() => new T.Object3D(), [])
+  useFrame(({ clock }) => {
+    const t = clock.elapsedTime
+    trees.forEach(([x, z], i) => {
+      temp.position.set(x, 4.1, z)
+      temp.rotation.set(0.03 * Math.sin(t * 1.6 + z), 0, 0.05 * Math.sin(t * 1.22 + x))
+      temp.updateMatrix()
+      mesh.current.setMatrixAt(i, temp.matrix)
+    })
+    mesh.current.instanceMatrix.needsUpdate = true
+  })
+  return (
+    <instancedMesh ref={mesh} args={[geo, null, trees.length]} frustumCulled={false} castShadow receiveShadow>
+      <meshLambertMaterial vertexColors side={T.DoubleSide} />
+    </instancedMesh>
+  )
+}
+
 export default function Life({ arena, theme }) {
   return (
     <>
       <Crowd arena={arena} />
+      {arena === 'gully' && <TreeTops />}
       {theme.kites && <Kites />}
       <Birds colors={theme.birds} />
       {(theme.cow || theme.dog) && <Animals cow={theme.cow} dog={theme.dog} />}

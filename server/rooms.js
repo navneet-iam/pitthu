@@ -128,8 +128,12 @@ export function manage(io, rapier) {
     socket.on('configure', value=>{
       const room=member?.room
       if(!room||room.members[0]!==member||room.game||room.public)return
-      if(!Object.entries(matchOptions).every(([k,list])=>list.includes(value?.[k])))return
-      room.options=settings(value)
+      // A host may edit another field before the last update returns.
+      // Merge validated changes into the latest room state in socket order.
+      if (!value || typeof value !== 'object' || Array.isArray(value)) return
+      const keys = Object.keys(value)
+      if (!keys.length || !keys.every(k => Object.hasOwn(matchOptions,k) && matchOptions[k].includes(value[k]))) return
+      room.options = settings({ ...room.options, ...value })
       room.members.forEach(m=>m.ready=false)
       update(room)
     })
@@ -184,7 +188,9 @@ export function manage(io, rapier) {
     })
     socket.on('input', (data) => {
       const g = member?.room.game
-      if (!g || member.room.paused || member.room.members.some((m) => !m.socket)) return
+      if (!g) return
+      const paused = member.room.paused || member.room.members.some((m) => !m.socket)
+      if (paused) return
       const now = performance.now()
       if (now - since > 1000) {
         since = now

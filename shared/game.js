@@ -12,6 +12,8 @@ import {
   height,
   settings,
   gestures,
+  nearbyStone,
+  canStack,
 } from './rules.js'
 import { integrate, scatter, stackHit, bodyHit } from './physics.js'
 
@@ -32,7 +34,9 @@ export class Game {
     use(this.arena)
     this.skill=SKILL[[0,1,2].includes(options?.skill)?options.skill:1]
     this.emit = emit
-    this.players = roster.map(({ id, name, team, bot }) => ({ id, name, team, bot }))
+    this.players = roster.map(({ id, name, team, bot }) => ({
+      id, name, team, bot,
+    }))
     this.round = 0
     this.score = [0, 0]
     this.tick = 0
@@ -112,6 +116,15 @@ export class Game {
   }
   command(p, data) {
     if (!p || p.out || !data) return
+    if (data.type === 'stone') {
+      if (this.phase !== 'chase' || p.team !== this.attack) return
+      // A delayed or repeated request must never perform the opposite action.
+      const picking = p.carry === null
+      if (data.action === (picking ? 'pick' : 'stack') && !(picking ? this.settings.autoPick : this.settings.autoStack)) {
+        this.collect(p)
+      }
+      return
+    }
     use(this.arena)
     if(data.type==='gesture'&&gestures.includes(data.name)&&this.phase!=='result'&&this.tick-p.emoteTick>=100){
       this.emote(p,data.name)
@@ -205,9 +218,8 @@ export class Game {
     }
   }
   collect(p) {
-    if(p.y>.45&&p.carry!==null)return
     if (p.carry !== null) {
-      if (distance(p, center) > R.place) return
+      if (!canStack(p)) return
       this.stones[p.carry].state = 'stack'
       p.carry = null
       let count = 0
@@ -218,12 +230,8 @@ export class Game {
       this.emit('place', count)
       if (count === 7) this.end(this.attack, 'Pitthu! Tower rebuilt')
     } else {
-      // Stepping onto a loose stone picks it up; no button needed.
-      const s = nearest(
-        p,
-        this.stones.filter((s) => s.state === 'loose'),
-      )
-      if (s && Math.abs(p.y-s.y)<.75 && distance(p, s) < R.pickup) {
+      const s = nearbyStone(p, this.stones)
+      if (s) {
         s.state = 'held'
         p.carry = s.id
         this.act(p, 'catch')
@@ -328,7 +336,8 @@ export class Game {
         move(p, p.input, STEP)
         if(air&&grounded(p)&&p.vyLast<-4)this.emit('land',p.id)
         p.vyLast=p.vy
-        if (p.team === this.attack) this.collect(p)
+        const auto = p.carry === null ? this.settings.autoPick : this.settings.autoStack
+        if (p.team === this.attack && (p.bot || auto)) this.collect(p)
         if (this.winner !== null) return
       }
     }
@@ -347,7 +356,7 @@ export class Game {
       attempts,
       time: Math.ceil(time),
       serveTime: Math.ceil(10 - (tick - serveTick) * STEP) || 0,
-      players: this.players.map(({ input, lastMove,dodge,vyLast, ...p }) => p),
+      players: this.players.map(({ input, lastMove, dodge, vyLast, ...p }) => p),
       ball: { ...this.ball },
       stones: this.stones.map((s) => ({ ...s })),
     }

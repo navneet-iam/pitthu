@@ -1,19 +1,35 @@
+import * as T from 'three'
+import { PlayerParts, anatomy } from './anatomy'
+import { gait, advance, legPose } from './gait'
 import { useMemo, useRef, useEffect } from 'react'
-import { useFrame } from '@react-three/fiber'
+import { useFrame, useLoader } from '@react-three/fiber'
 import { Html } from '@react-three/drei'
 import { kit, printNumber } from './avatar'
 import { runtime as r, bubbles, power } from '../client/runtime'
-import { sound } from '../client/audio'
+import { footstep } from '../client/audio'
 import { move } from '../shared/rules'
-import { jump, grounded } from '../shared/arena'
+import { jump, grounded, current, inside, obstacles } from '../shared/arena'
 export const colors = ['#ffb516', '#168bff']
 // How long each gesture plays, in seconds.
 const LENGTH = { shout: 0.9, wave: 1.4, dance: 2.2, taunt: 1.4, clap: 1.3, namaste: 1.4 }
 
-export default function Player({ id, team, index, material }) {
+function floorKind(p) {
+  const prop = p.y > 0.05 && obstacles.find((o) => Math.abs(o.top - p.y) < 0.04 && inside(p, o, 0.24))
+  if (prop) {
+    if (['crate', 'takht', 'desk', 'cart', 'boat', 'lounger', 'bhel'].includes(prop.kind)) return 'wood'
+    if (['drum', 'car', 'cooler', 'vending', 'climber', 'bin', 'kulfi'].includes(prop.kind)) return 'metal'
+    return 'tile'
+  }
+  return current === 'office' ? 'tile' : current === 'beach' ? 'sand' : 'dirt'
+}
+export default function Player({ id, team, index, material, name: playerName }) {
   const self = id === r.id
-  const geo = useMemo(() => kit(team, index), [team, index])
-  const number = useMemo(() => printNumber(team, index), [team, index])
+  const buffer = useLoader(PlayerParts, '/players.bin')
+  const parts = useMemo(() => anatomy(buffer), [buffer])
+  const geo = useMemo(() => kit(team, index, parts), [team, index, parts])
+  const ribbon = useRef(),
+    contact = useMemo(() => new T.Vector3(), [])
+  const number = useMemo(() => printNumber(team, index, playerName), [team, index, playerName])
   useEffect(() => () => number.dispose(), [number])
   const chest = useRef(),
     head = useRef(),
@@ -31,19 +47,20 @@ export default function Player({ id, team, index, material }) {
     stoneAnchor = useRef()
   const pred = useRef(null),
     stamp = useRef(-1),
-    cycle = useRef(0),
-    stride = useRef(0),
+    motion = useRef(gait()),
     jumped = useRef({ seen: 0, at: -1e9 })
   useEffect(() => {
-    r.nodes[id] = { group: group.current, ball: ballAnchor.current, stone: stoneAnchor.current }
+    const node = group.current
+    r.nodes[id] = { group: node, ball: ballAnchor.current, stone: stoneAnchor.current }
     return () => {
-      if (r.nodes[id]?.group === group.current) delete r.nodes[id]
+      if (r.nodes[id]?.group === node) delete r.nodes[id]
     }
   }, [id])
   useFrame(({ clock }, dt) => {
     const s = r.state,
       p = s?.players[index]
     if (!p) return
+    const frame = Math.min(dt, 0.12)
     dt = Math.min(dt, 0.05)
     const g = group.current,
       root = body.current,
@@ -52,6 +69,7 @@ export default function Player({ id, team, index, material }) {
     const fresh = !pred.current || stamp.current !== s.round || s.tick < (pred.current.seen ?? 0)
     if (pred.current) pred.current.seen = s.tick
     if (fresh) {
+      motion.current = gait()
       pred.current = { ...p, seen: s.tick }
       stamp.current = s.round
       g.position.set(p.x, p.y, p.z)
@@ -76,12 +94,14 @@ export default function Player({ id, team, index, material }) {
       move(t, r.input, dt)
       for (const key of ['x', 'z', 'vx', 'vz']) t[key] += (p[key] - t[key]) * (1 - Math.exp(-dt * 10))
     } else Object.assign(pred.current, p)
+    const lastX = g.position.x,
+      lastZ = g.position.z
     g.position.y += (t.y - g.position.y) * (self ? Math.min(1, dt * 38) : damp)
     g.position.x += (t.x - g.position.x) * (self ? Math.min(1, dt * 42) : damp)
     g.position.z += (t.z - g.position.z) * (self ? Math.min(1, dt * 42) : damp)
     const age = (s.tick - p.acted) / 60,
       throwing = p.action === 'throw' && age < 0.38
-    const speed = Math.min(1, Math.hypot(t.vx, t.vz) / 6)
+    let turn = 0
     const crouch = !p.out && !!t.crouch
     const carrying = p.carry !== null,
       charging = p.charge != null || (self && r.charging)
@@ -91,45 +111,54 @@ export default function Player({ id, team, index, material }) {
       dz = target ? target.z - t.z : t.vz
     if (Math.hypot(dx, dz) > 0.2 && !p.out) {
       const a = Math.atan2(dx, dz) - root.rotation.y
-      root.rotation.y += Math.atan2(Math.sin(a), Math.cos(a)) * damp
+      turn = Math.atan2(Math.sin(a), Math.cos(a))
+      root.rotation.y += turn * damp
     }
     const time = clock.elapsedTime
-    const airborne = Math.abs(t.vy) > 0.01
+    const airborne = !grounded(t)
+    const travel =
+      p.out || fresh || s.phase !== 'chase' ? 0 : Math.hypot(g.position.x - lastX, g.position.z - lastZ)
+    const stride = advance(motion.current, travel, frame, t.vy, airborne, crouch, turn)
+    const speed = stride.weight
+    if (self) r.gait = stride
+    ribbon.current.rotation.x = -0.7 + speed * 0.55 + 0.08 * Math.sin(time * 9) + stride.impact * 0.42
+    ribbon.current.rotation.y = -0.22 + stride.bank * 0.57 + 0.1 * Math.sin(time * 7)
     const since = (s.tick - p.emoteTick) / 60
-    const gesture = !p.out && !charging && !throwing && p.emote && since < (LENGTH[p.emote] || 1) ? p.emote : null
+    const gesture =
+      !p.out && !charging && !throwing && p.emote && since < (LENGTH[p.emote] || 1) ? p.emote : null
     const beat = Math.sin(since * 12.6)
     const dancing = gesture === 'dance'
     const held = s.ball.owner === p.id
     const catchPose = p.action === 'catch' && age < 0.28
     const bend = p.action === 'place' && age < 0.44 ? Math.sin((age / 0.44) * Math.PI) : 0
-    cycle.current += dt * (7 + speed * 7.6) * (crouch ? 0.7 : 1)
-    const phase = cycle.current,
-      swing = Math.sin(phase) * speed,
-      win = s.winner === team && !p.out
-    // Footsteps: a sound for our own runner, dust for everyone.
-    const foot = Math.floor(phase / Math.PI)
-    if (foot !== stride.current) {
-      stride.current = foot
-      if (speed > 0.35 && !airborne && !p.out) {
-        if (self) sound('step')
-        if (speed > 0.6 && r.puffs) r.puffs.push({ x: g.position.x, y: g.position.y, z: g.position.z, at: now })
-      }
-    }
+    const swing = Math.cos(2 * Math.PI * (stride.phase + 0.125)) * speed
+    const win = s.winner === team && !p.out
     const ease = (obj, key, goal, factor = damp) => {
       obj[key] += (goal - obj[key]) * factor
     }
     let rise =
-      0.946 +
+      0.927 -
+      stride.compress -
+      stride.impact * 0.145 +
       (dancing ? 0.13 * Math.abs(beat) : 0) +
       (gesture === 'taunt' ? Math.abs(Math.sin(since * 22)) * 0.03 : 0) +
       Math.sin(time * 3) * 0.006 +
-      (win ? Math.abs(Math.sin(time * 8)) * 0.26 : Math.abs(swing) * 0.054) -
+      (win ? Math.abs(Math.sin(time * 8)) * 0.26 : 0) -
       0.1 * bend
-    if (crouch) rise -= 0.36
+    if (crouch) rise -= 0.387
     if (p.out) rise -= 0.79 * Math.min(1, age * 4)
     ease(root.position, 'y', rise, crouch || p.out ? damp : 1)
     ease(root.rotation, 'x', p.out ? -1.48 : 0)
-    let lean = 0.035 + speed * 0.22 + bend * 0.82 + (crouch ? 0.42 : 0) - pull * 0.16
+    root.rotation.z += (-stride.bank * 0.16 - root.rotation.z) * damp
+    let lean =
+      0.035 +
+      speed * 0.14 +
+      stride.sprint * 0.12 +
+      stride.drive * 0.14 +
+      stride.impact * 0.25 +
+      bend * 0.82 +
+      (crouch ? 0.42 : 0) -
+      pull * 0.16
     let twist = charging ? -0.4 - 0.55 * pull : throwing ? 0.59 : swing * 0.19
     if (gesture === 'shout') lean += 0.18
     if (gesture === 'taunt') lean -= 0.28
@@ -138,30 +167,36 @@ export default function Player({ id, team, index, material }) {
     ease(chest.current.rotation, 'y', twist)
     chest.current.rotation.z = dancing ? 0.23 * beat : gesture === 'taunt' ? Math.sin(since * 22) * 0.04 : 0
     head.current.rotation.x =
-      -speed * 0.15 + Math.sin(time * 2) * 0.018 + (gesture === 'shout' ? -0.25 : gesture === 'taunt' ? -0.35 : gesture === 'namaste' ? 0.3 : 0)
-    head.current.rotation.y = -chest.current.rotation.y * 0.86 + (gesture === 'taunt' ? Math.sin(since * 9) * 0.25 : 0)
+      -speed * 0.15 +
+      Math.sin(time * 2) * 0.018 +
+      (gesture === 'shout' ? -0.25 : gesture === 'taunt' ? -0.35 : gesture === 'namaste' ? 0.3 : 0)
+    head.current.rotation.y =
+      stride.bank * 0.3 -
+      chest.current.rotation.y * 0.86 +
+      (gesture === 'taunt' ? Math.sin(since * 9) * 0.25 : 0)
     // The mouth opens with any voiced gesture.
     const talk = gesture && gesture !== 'clap' ? Math.abs(Math.sin(since * 14)) : p.out && age < 0.6 ? 1 : 0
-    mouth.current.scale.y = 0.25 + talk * (gesture === 'shout' ? 1.6 : 1)
+    mouth.current.scale.y = 0.06 + talk * 0.46
     for (let i = 0; i < 2; i++) {
       const k = i ? 1 : -1,
         step = k * swing
-      const lift = (0.5 + 0.5 * Math.cos(phase + Math.PI * i)) * speed
-      let knee = airborne
-        ? i
-          ? 1.25
-          : 0.78
-        : 0.1 + lift * 1.33 + bend * 0.84 + (dancing ? (i ? Math.max(0, beat) : Math.max(0, -beat)) * 1.1 : 0)
-      let thigh = 0.78 * step - 0.48 * knee
-      if (crouch && !airborne) {
-        knee = 1.85 + lift * 0.5
-        thigh = -1.05 + step * 0.5
+      const pose = legPose(stride, i, root.position.y, crouch)
+      let { knee, thigh, ankle } = pose
+      if (airborne) {
+        knee = (i ? 1.28 : 0.88) + 0.21 * Math.cos(t.vy * 0.45)
+        thigh = (i ? -0.98 : -0.14) - 0.025 * t.vy
+        ankle = -0.38
+      } else if (dancing) {
+        const hop = Math.max(0, beat * k)
+        knee += hop * 1.25
+        thigh -= hop * 1.23
       }
-      ease(legs.current[i].rotation, 'x', thigh, 0.5)
-      ease(knees.current[i].rotation, 'x', knee, 0.5)
-      feet.current[i].rotation.x = crouch && !airborne ? -0.75 : -0.34 * step - 0.3 * knee
-      let shoulder = -step * 0.89 + 0.13,
-        elbow = -0.23 - speed * 0.92,
+      const blend = 1 - Math.exp(-frame * (airborne ? 23 : 78))
+      ease(legs.current[i].rotation, 'x', thigh, blend)
+      ease(knees.current[i].rotation, 'x', knee, blend)
+      ease(feet.current[i].rotation, 'x', ankle, blend)
+      let shoulder = -step * 0.83 + 0.13,
+        elbow = -0.23 - speed * 0.98 - step * 0.23,
         spread = 0.12
       if (win) {
         shoulder = -2.65
@@ -229,6 +264,20 @@ export default function Player({ id, team, index, material }) {
       ease(arms.current[i].rotation, 'z', k * spread, fast ? Math.min(1, dt * 30) : damp)
       ease(elbows.current[i].rotation, 'x', elbow)
     }
+    if (stride.contact >= 0 || stride.landing) {
+      const kind = floorKind(t)
+      for (let side = 0; side < 2; side++) {
+        if (!stride.landing && side !== stride.contact) continue
+        feet.current[side].getWorldPosition(contact)
+        const loud = (self ? 1 : 0.48) * (crouch ? 0.37 : 1) * Math.min(1.22, 0.39 + stride.velocity * 0.107)
+        if (!stride.landing) footstep(kind, contact, loud, side)
+        if ((kind === 'dirt' || kind === 'sand') && (speed > 0.48 || stride.landing)) {
+          const mark = { x: contact.x, y: t.y, z: contact.z, at: now, yaw: root.rotation.y, side }
+          r.puffs?.push(mark)
+          r.tracks?.push(mark)
+        }
+      }
+    }
     if (name.current) {
       const label = p.out ? 'OUT' : p.name
       if (name.current.textContent !== label) name.current.textContent = label
@@ -252,7 +301,15 @@ export default function Player({ id, team, index, material }) {
           </mesh>
           <group ref={head} position={[0, 0.767, 0.009]}>
             <mesh castShadow geometry={geo.head} material={material} />
-            <mesh ref={mouth} position={[0, -0.086, 0.141]} scale={[1, 0.25, 0.6]}>
+            <group ref={ribbon} position={[0.035, 0.05, -0.125]}>
+              {[-1, 1].map((k) => (
+                <mesh key={k} position={[k * 0.026, -0.033, -0.07]} rotation-y={-k * 0.31}>
+                  <boxGeometry args={[0.032, 0.006, 0.168]} />
+                  <meshStandardMaterial color={team ? '#32ddfb' : '#de2619'} />
+                </mesh>
+              ))}
+            </group>
+            <mesh ref={mouth} position={[0, -0.062, 0.123]} scale={[0.77, 0.16, 0.13]}>
               <sphereGeometry args={[0.03, 10, 6]} />
               <meshBasicMaterial color="#3d1414" />
             </mesh>
@@ -263,7 +320,7 @@ export default function Player({ id, team, index, material }) {
               <mesh castShadow geometry={upper} material={material} />
               <group position={[0, -0.318, 0]} ref={(el) => (elbows.current[i] = el)}>
                 <mesh castShadow geometry={lower} material={material} />
-                {!i && <group ref={ballAnchor} position={[-0.035, -0.394, 0.083]} />}
+                {!i && <group ref={ballAnchor} position={[0.043, -0.356, 0.055]} />}
               </group>
             </group>
           ))}

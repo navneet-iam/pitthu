@@ -1,4 +1,4 @@
-import { runtime as r, command, interact, release, useUI, suspended, set } from './runtime'
+import { runtime as r, command, interact, handleStone, stoneControls, release, useUI, suspended, set } from './runtime'
 import { steer, rotate } from './view'
 import { pause } from './network'
 import { unlock } from './audio'
@@ -53,6 +53,10 @@ export function bindControls(canvas) {
       e.preventDefault()
       interact()
       return
+    }
+    if (e.code === stoneControls(useUI.getState()).stoneKey) {
+      e.preventDefault()
+      return handleStone()
     }
     if (e.code === 'KeyF') return jump()
     if (emoteKeys[e.code]) return emote(emoteKeys[e.code])

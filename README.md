@@ -2,6 +2,8 @@
 
 A two-team game of Seven Stones. The local server serves Next.js and Socket.IO on one port. Production can also use [Vercel and Railway](#deploy-on-vercel-and-railway). The practice opponent runs in the browser.
 
+[Watch a practice round with game audio](docs/gameplay.mp4) · [View a four-a-side match](docs/four-a-side.jpg)
+
 ## Run
 
 Use Node 20.19 or later. Run `npm ci` and `npm run dev`, then open [localhost](http://localhost:3000). For production, run `npm run build` followed by `npm start`. Set `PORT` to change the default of 3000.
@@ -12,7 +14,7 @@ For LAN play, friends open the same server using its LAN address. For internet p
 
 - Click the guest name to change it. **Play online** joins an open public lobby. **Create room** makes a private five-character code, and others use **Join room**. **Practice vs bot** runs the game against bots in your browser. Use two tabs to try both sides on one machine.
 - Gold attacks first. The attacker on serve has ten seconds per try. Running out of tries loses the round. Teammates take turns throwing. Once the tower falls, everyone can move.
-- Stones and the ball are picked up automatically: just walk over them. Attackers carry one glowing stone at a time back to the centre. Defenders scoop up the ball (or catch it as it reaches them) and throw it at attackers. A direct hit knocks the attacker out and drops their stone; bounces don't count. Attackers win by rebuilding the tower, defenders by knocking out every attacker. Defenders also win if time runs out.
+- Stone pickup and stacking are automatic by default. Ball pickup is always automatic. Attackers carry one glowing stone at a time back to the centre. Defenders scoop up the ball (or catch it as it reaches them) and throw it at attackers. A direct hit knocks the attacker out and drops their stone; bounces don't count. Attackers win by rebuilding the tower, defenders by knocking out every attacker. Defenders also win if time runs out.
 - Every arena has cover. Hide behind low walls and props, duck under benches, barriers and nets, or jump on top of low objects. A ball that hits cover is stopped.
 
 ### Arenas
@@ -33,26 +35,37 @@ Each arena has its own light, sky, ground, crowd and background sound: traffic i
 | Mouse | Look and aim. Click the court to capture the mouse; Esc releases it and opens the menu |
 | W A S D / arrows | Move relative to the camera. Left and right strafe without turning the camera |
 | Space | With the ball: hold to pull back, release to throw |
+| E or the host’s chosen key | In manual mode, press once near a loose stone to pick it up and again at the centre to stack it |
 | Right-click | Cancel a throw |
 | Shift | Sprint (uses stamina; you're slower while catching your breath) |
 | C | Duck: slower, lower and harder to hit. You stay down until there's room to stand |
 | F | Jump, standing or running |
+| Tab | Hold to see controls and gestures |
 | 1–6 | Shout, Wave, Bhangra, Taunt, Clap, Namaste |
 | M | Music on or off |
 | P | Pause or resume (room host) |
 
-The throw works like a slingshot: the longer you hold Space, the further back the player pulls and the harder the throw. About 1.2 seconds gives full power. Dotted dots trace the arc. The landing ring is gold on the tower, red on a player and white on the ground. After a throw, a faint ghost arc stays up so you can adjust the next one.
+The throw works like a slingshot: the longer you hold Space, the further back the player pulls and the harder the throw. About 1.2 seconds gives full power. Dots trace the arc. A green reticle shows a projected hit at the current power and aim. A moving opponent can still dodge. The landing ring is gold on the tower, red on a player and white on the ground. After a throw, a faint ghost arc stays up so you can adjust the next one.
 
-On touch screens, use the joystick to move, swipe on the open court to look, and use the **Jump**, **Duck** and **Throw** buttons. Hold **Throw** and release it to throw.
+On touch screens, use the joystick to move, swipe on the open court to look, and use the **Jump**, **Duck** and **Throw** buttons. Hold **Throw** and release it to throw. In manual mode, the **Pick up** or **Stack** button activates when the stone or tower is in reach.
 
 ### Rooms and settings
 
 - In a private room, the host (★) picks the arena, the round length (30–180 s), the number of rounds (1–10) and tries to break the tower (1–5). Everyone else sees these settings in the lobby.
+- Before starting, the private host can switch **Auto pickup** and **Auto stack** on or off independently under **Stones · All players**. Both start on. The **Stone action key** defaults to E and can be set to an unused key. It applies to whichever stone actions are manual. Players see the room rules before readying up, and the rules stay fixed during play. Changing a lobby setting clears ready votes.
+- Practice has its own saved stone controls under **Settings → Practice match**. You can also adjust them in the practice game menu. Bots handle stones automatically.
 - The host also sets the teams. New players join the smaller team. Each player row has a button to move them to the other side, and **Shuffle teams** deals everyone out at random. Each team needs one to four players before the match can start. Teams stay as set for rematches.
 - Guests press **Ready up**, then the host presses **Start match**.
 - During a match, the host can **Pause** for everyone (button or P), and **End match for everyone** from the game menu or the pause screen. Ending the match sends everyone back to the lobby. Public lobbies use the default settings and start when everyone is ready.
-- In **Settings**: mouse sensitivity, invert Y, music, and for practice, the arena, team size (1–4 per side) and bot skill (easy, normal, hard). Changing the practice arena restarts the practice match. These are saved in the browser.
+- Open **Settings → Controls & audio** to adjust sensitivity, invert Y, game sound, music, hints and camera motion. Set **Camera motion** to zero to disable stride sway, landing bounce, sprint widening and impact shake. The first visit respects the device’s reduced motion preference.
+- Use the sliders icon beside **Practice vs bot** to pick an arena, length, rounds, tries, team size and bot skill. Start the match directly from that screen. The browser saves your choices.
 - Each match swaps roles every round. Equal scores make a draw, and everyone can vote for a rematch. Practice pauses while the game menu is open.
+
+## Player movement and assets
+
+- Players accelerate, brake and steer according to ground contact. Sand slows acceleration. A running jump carries momentum and allows limited steering in the air. The server and browser share these rules.
+- `scene/gait.js` uses the distance travelled to drive a two-segment leg solver. Each shoe contact triggers a spatial sound that varies with surface, speed and crouching. Dirt and sand also show dust and fading footprints. The follow camera uses those contacts for a damped spring and fades the extra motion when aiming.
+- `public/players.bin` contains head and hand geometry adapted from [MakeHuman’s CC0 base mesh](https://github.com/makehumancommunity/makehuman/blob/master/makehuman/data/3dobjs/base.obj), released in September 2020 by Data Collection AB, Joel Palmius and Jonas Hauquier. The game adds the skin shading, hair, body, kit and animation locally. To reproduce the 107,186-byte asset, run `python3 scripts/player-parts.py /path/to/base.obj public/players.bin` with source SHA-256 `8e761e6624b8f54536409135d1636da63b32486a90d4897f84e121d144f6fb4c`. Normal builds use the packaged asset directly.
 
 ## Implementation
 
@@ -65,6 +78,8 @@ On touch screens, use the joystick to move, swipe on the open court to look, and
 - The menu lazy-loads the arena when entering a lobby or starting practice. Hidden tabs suspend rendering. DPR adapts to measured frame rate. WebGL 2 is required.
 
 ## Deploy on Vercel and Railway
+
+For this update, deploy Railway first so the server understands the new room-wide stone controls. The lobby sends each setting as a separate change. The updated server accepts both individual changes and the full settings sent by older clients. Deploy Vercel from the same revision so movement prediction matches the server.
 
 Push this folder to one GitHub repository. Include the root Dockerfile, package-lock.json and shared directory. Use the repository root on both platforms. Avoid committing local environment files.
 

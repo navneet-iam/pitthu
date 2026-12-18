@@ -1,3 +1,4 @@
+import { complexion } from './anatomy'
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
@@ -47,15 +48,15 @@ function part() {
     pieces.forEach((piece) => piece.dispose())
     return g
   }
-  return { contour, oval, stripe, build }
+  return { contour, oval, stripe, build, append: (g) => pieces.push(g) }
 }
 
-export function kit(team, index) {
+export function kit(team, index, parts) {
   const jersey = team ? '#1272df' : '#ffb007',
     trim = team ? '#70f5ff' : '#ff6822',
     navy = '#172139'
-  const skin = ['#b96339', '#94502f', '#d48a54', '#a55933'][index % 4],
-    hair = '#241b23',
+  const skin = ['#be7952', '#995a3c', '#d3986e', '#ac6745'][index % 4],
+    hair = '#201c1c',
     white = '#fff7e9'
   const band = team ? '#32ddfb' : '#e02717'
   const head = part(),
@@ -77,8 +78,9 @@ export function kit(team, index) {
     [0.586, 0.103, 0.092],
   ])
   top.contour(skin, [
-    [0.57, 0.088, 0.083],
-    [0.713, 0.085, 0.081],
+    [0.555, 0.084, 0.081],
+    [0.602, 0.065, 0.068],
+    [0.693, 0.057, 0.059],
   ])
   top.contour(trim, [
     [-0.05, 0.2, 0.145],
@@ -86,57 +88,47 @@ export function kit(team, index) {
   ])
   top.oval(navy, 0.115, 0.407, 0.143, 0.036, 0.04, 0.009, 0, 0.32)
   top.oval(white, 0.115, 0.408, 0.15, 0.019, 0.022, 0.006, 0, 0.32)
-  head.contour(skin, [
-    [-0.147, 0.057, 0.068, 0.055],
-    [-0.118, 0.102, 0.102, 0.033],
-    [-0.05, 0.134, 0.137, 0.014],
-    [0.036, 0.142, 0.151],
-    [0.13, 0.128, 0.132],
-    [0.17, 0.086, 0.09],
-  ])
-  head.oval(skin, 0, -0.03, 0.15, 0.027, 0.036, 0.028)
-  head.oval('#72352a', 0, -0.085, 0.14, 0.043, 0.007, 0.006)
-  for (const k of [-1, 1]) {
-    head.oval(skin, k * 0.139, -0.024, -0.008, 0.024, 0.045, 0.027)
-    head.oval(white, k * 0.059, 0.004, 0.14, 0.031, 0.015, 0.008, 0, k * 0.34)
-    head.oval(hair, k * 0.056, 0.005, 0.147, 0.013, 0.014, 0.007)
-    head.oval(hair, k * 0.061, 0.034, 0.142, 0.041, 0.009, 0.008, 0, k * 0.35, k * 0.16)
-    head.oval(hair, k * 0.129, 0.038, -0.026, 0.024, 0.065, 0.088)
-    top.oval(navy, k * 0.198, 0.203, -0.006, 0.013, 0.195, 0.047, 0, 0, -k * 0.09)
-    top.stripe(navy, k * 0.171, 0.554, 0, 0.135, 0.014, 0.084, 0, 0, -k * 0.31)
-    top.stripe(trim, k * 0.171, 0.562, 0, 0.13, 0.009, 0.026, 0, 0, -k * 0.31)
-  }
-  head.oval(hair, 0, 0.034, -0.078, 0.153, 0.153, 0.112)
-  head.oval(hair, 0, 0.136, 0.003, 0.166, 0.113, 0.178)
   const style = index % 4
-  if (style === 2) {
-    head.oval(hair, 0, 0.181, -0.172, 0.116, 0.11, 0.105)
-    head.oval(band, 0, 0.171, -0.129, 0.103, 0.094, 0.051)
+  head.append(complexion(parts.head, skin, 0, style))
+  for (const k of [-1, 1]) {
+    head.oval('#d5c8b4', k * 0.0376, 0.0145, 0.087, 0.026, 0.024, 0.026)
+    head.oval('#39251c', k * 0.0376, 0.0145, 0.112, 0.008, 0.008, 0.003)
+    head.oval('#141317', k * 0.0376, 0.0145, 0.114, 0.004, 0.005, 0.002)
+    head.oval(hair, k * 0.039, 0.037, 0.114, 0.031, 0.004, 0.004, 0, k * 0.24, k * 0.09)
+    top.oval(navy, k * 0.195, 0.199, -0.008, 0.012, 0.192, 0.043, 0, 0, -k * 0.09)
+    top.stripe(navy, k * 0.17, 0.552, 0, 0.134, 0.015, 0.076, 0, 0, -k * 0.31)
+    top.stripe(trim, k * 0.17, 0.56, 0, 0.13, 0.009, 0.022, 0, 0, -k * 0.31)
   }
-  for (let j = 0; j < 12; j++) {
-    const a = (j * Math.PI) / 6
-    const volume = [0.074, 0.033, 0.051, 0.098][style]
+  // Close-cropped sides and a swept crown. The curls and hairline differ
+  // by player, while the two team ribbons stay visible from behind.
+  head.oval(hair, 0, 0.031, -0.05, 0.097, 0.129, 0.078)
+  head.oval(hair, 0, 0.101, 0.001, 0.1, 0.07, 0.121)
+  for (let j = 0; j < 44; j++) {
+    const a = j * 2.4,
+      t = Math.sqrt((j + 0.5) / 44),
+      x = Math.cos(a) * t,
+      z = Math.sin(a) * t
+    const h = [0.05, 0.022, 0.029, 0.048][style]
     head.oval(
-      j % 3 ? '#291e27' : '#352630',
-      0.115 * Math.cos(a),
-      0.16 + volume * 0.39 * Math.cos(a * 3 + index),
-      0.124 * Math.sin(a),
-      0.068,
-      volume,
-      0.081,
-      0.38,
-      0,
-      -0.42,
+      j % 3 === 0 ? '#29211e' : hair,
+      x * 0.09,
+      0.104 + (1 - t) * 0.063 + 0.009 * Math.sin(5 * a),
+      z * 0.105,
+      0.02 + h * 0.26,
+      h,
+      0.034,
+      -0.28,
+      0.26,
+      -0.51,
     )
   }
+  if (style === 2) head.oval(hair, 0, 0.126, -0.116, 0.062, 0.06, 0.063)
   head.contour(band, [
-    [0.055, 0.155, 0.174, -0.01],
-    [0.084, 0.161, 0.181, -0.008],
-    [0.102, 0.159, 0.18, -0.008],
+    [0.051, 0.103, 0.126],
+    [0.064, 0.105, 0.128],
+    [0.078, 0.104, 0.126],
   ])
-  head.oval(band, 0.075, 0.066, -0.166, 0.048, 0.04, 0.046)
-  for (const k of [-1, 1])
-    head.stripe(band, 0.08 + k * 0.043, 0.003, -0.247, 0.045, 0.018, 0.236, -0.73, -k * 0.38)
+  head.oval(band, 0.035, 0.055, -0.123, 0.029, 0.021, 0.028)
   const pelvis = part()
   pelvis.contour(navy, [
     [-0.123, 0.165, 0.106],
@@ -151,7 +143,9 @@ export function kit(team, index) {
       shoe = part()
     upper.contour(skin, [
       [-0.331, 0.054, 0.054],
-      [-0.205, 0.077, 0.074],
+      [-0.282, 0.054, 0.055],
+      [-0.226, 0.064, 0.068],
+      [-0.185, 0.066, 0.072],
       [-0.088, 0.074, 0.077],
     ])
     upper.contour(jersey, [
@@ -171,31 +165,31 @@ export function kit(team, index) {
     lower.oval(skin, 0, 0, 0, 0.058, 0.062, 0.059)
     lower.contour(skin, [
       [-0.26, 0.039, 0.038],
-      [-0.18, 0.047, 0.048],
-      [-0.076, 0.066, 0.067],
+      [-0.183, 0.042, 0.041],
+      [-0.133, 0.055, 0.055],
+      [-0.073, 0.061, 0.059],
       [0.005, 0.054, 0.054],
     ])
     lower.contour(k === 1 ? navy : band, [
       [-0.248, 0.047, 0.048],
       [-0.197, 0.052, 0.052],
     ])
-    lower.oval(skin, 0, -0.306, 0.008, 0.049, 0.084, 0.054)
-    lower.oval(skin, -k * 0.032, -0.29, 0.041, 0.025, 0.05, 0.025)
+    lower.append(complexion(parts.hand, skin, k))
     thigh.contour(skin, [
       [-0.44, 0.077, 0.079],
       [-0.23, 0.093, 0.106],
       [-0.08, 0.103, 0.104],
     ])
     thigh.contour(navy, [
-      [-0.335, 0.111, 0.12],
+      [-0.294, 0.111, 0.12],
       [-0.188, 0.114, 0.125],
       [-0.059, 0.119, 0.132],
       [0.03, 0.091, 0.094],
     ])
-    thigh.stripe(jersey, k * 0.113, -0.191, 0, 0.011, 0.28, 0.033, 0, 0, -k * 0.025)
+    thigh.stripe(jersey, k * 0.113, -0.17, 0, 0.011, 0.24, 0.033, 0, 0, -k * 0.025)
     thigh.contour(trim, [
-      [-0.334, 0.112, 0.121],
-      [-0.315, 0.113, 0.122],
+      [-0.298, 0.112, 0.121],
+      [-0.279, 0.113, 0.122],
     ])
     calf.oval(skin, 0, 0, 0, 0.077, 0.078, 0.082)
     calf.contour(skin, [
@@ -233,7 +227,7 @@ export function kit(team, index) {
   return { head: head.build(), top: top.build(), pelvis: pelvis.build(), limbs }
 }
 
-export function printNumber(team, index) {
+export function printNumber(team, index, name) {
   const canvas = document.createElement('canvas')
   canvas.width = 256
   canvas.height = 320
@@ -241,7 +235,7 @@ export function printNumber(team, index) {
   ctx.textAlign = 'center'
   ctx.fillStyle = team ? '#fff9da' : '#172139'
   ctx.font = '900 42px sans-serif'
-  ctx.fillText('GULLY', 128, 49, 227)
+  ctx.fillText((name || 'GULLY').toUpperCase().slice(0, 11), 128, 49, 225)
   ctx.font = '900 245px sans-serif'
   ctx.fillText(String(index + 7).padStart(2, '0'), 128, 257, 232)
   ctx.fillRect(80, 283, 96, 8)

@@ -62,6 +62,16 @@ export function builder() {
   }
   return { add, box: (...v) => add('box', ...v), build }
 }
+export const trees = [
+    [-10, -13.8],
+    [7, -13.8],
+    [-14, 3],
+    [14, -2],
+    [14, 7],
+    [-5, 13.8],
+    [7, 13.8],
+    [-14, -5],
+  ]
 export function street() {
   const { add, box, build } = builder()
   const dark = '#283448',
@@ -133,17 +143,9 @@ export function street() {
     box('#2f6f4f', x + 0.18, 0.86, z, 0.3, 0.07, 0.07)
     box('#5a4a3a', x + 0.42, 0.14, z, 0.36, 0.2, 0.36)
   }
-  for (const [x, z] of [
-    [-10, -13.8],
-    [7, -13.8],
-    [-14, 3],
-    [14, -2],
-    [14, 7],
-    [-5, 13.8],
-    [7, 13.8],
-    [-14, -5],
-  ]) {
-    add('pole', '#825131', x, 2, z, 0.45, 4, 0.45)
+  for (const [x, z] of trees) {
+    add('pole', '#725032', x, 2.05, z, 0.41, 4.1, 0.41)
+    for(const k of [-1,1]) add('pole','#745033',x+k*.58,4.12,z,.22,2.6,.22,0,0,-k*.62)
     for (let j = 0; j < 10; j++) {
       const a = j * 2.4
       add(
@@ -152,9 +154,9 @@ export function street() {
         x + 1.4 * Math.cos(a),
         5.5 + (j % 3) * 0.76,
         z + 1.4 * Math.sin(a),
-        3,
-        2.7,
-        3,
+        2.46,
+        2.25,
+        2.46,
       )
     }
     for (let j = 0; j < 6; j++)

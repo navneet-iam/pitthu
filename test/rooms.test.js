@@ -170,6 +170,21 @@ test('the host arranges teams and picks the arena in a private room', { timeout:
     const arena = until(a, (r) => r.options.arena === 'beach')
     a.emit('configure', { duration: 60, rounds: 2, attempts: 3, arena: 'beach' })
     room = await arena
+    const edited = until(a, r => r.options.rounds === 4)
+    a.emit('configure', { duration: 45 })
+    a.emit('configure', { rounds: 4 })
+    assert.deepEqual((await edited).options, {
+      duration: 45, rounds: 4, attempts: 3, arena: 'beach',
+      autoPick: true, autoStack: true, stoneKey: 'KeyE',
+    })
+    const guestView = until(b, r => r.options.stoneKey === 'KeyR')
+    a.emit('configure', { autoPick: false, autoStack: false, stoneKey: 'KeyR' })
+    const manual = (await guestView).options
+    assert.equal(manual.autoPick, false)
+    assert.equal(manual.autoStack, false)
+    b.emit('configure', { autoPick: true, stoneKey: 'KeyQ' })
+    a.emit('configure', { stoneKey: 'KeyW' })
+    a.emit('configure', { autoPick: 'off' })
     a.emit('configure', { duration: 60, rounds: 2, attempts: 3, arena: 'moon' })
     b.emit('ready', true)
     c.emit('ready', true)
@@ -179,6 +194,8 @@ test('the host arranges teams and picks the arena in a private room', { timeout:
     const [state] = await begin
     assert.equal(state.arena, 'beach')
     assert.deepEqual(state.players.map((p) => p.team), [1, 0, 1])
+    // Even the host cannot change the key or automate stone actions during play.
+    a.emit('configure', { autoPick: true, autoStack: true, stoneKey: 'KeyE' })
     // Teams stay put once a match is running.
     a.emit('shuffle')
     a.emit('team', { id: bee.id, team: 1 })
@@ -186,6 +203,7 @@ test('the host arranges teams and picks the arena in a private room', { timeout:
     const ended = until(a, (r) => !r.playing)
     a.emit('stop')
     const after = await ended
+    assert.deepEqual(after.options, manual)
     assert.deepEqual(after.members.map((m) => m.team), [1, 0, 1])
   } finally {
     sockets.forEach((s) => s.disconnect())

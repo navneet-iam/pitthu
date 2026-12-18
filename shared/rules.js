@@ -1,4 +1,4 @@
-import {moveVertical,blockSide,canStand,arenas} from './arena.js'
+import {moveVertical,blockSide,canStand,arenas,current} from './arena.js'
 export const RULES = {
   width: 10,
   depth: 9,
@@ -16,6 +16,9 @@ export const RULES = {
   sprint: 1.34,
   crouch: 0.48,
   arena: 'gully',
+  autoPick: true,
+  autoStack: true,
+  stoneKey: 'KeyE',
 }
 export const STEP = 1 / 60
 export const clamp = (n, a, b) => Math.max(a, Math.min(b, n))
@@ -24,9 +27,35 @@ export const distance = (a, b) => Math.hypot(a.x - b.x, a.z - b.z)
 export const radius = (i) => 0.158 - i * 0.011
 export const height = 0.052
 export const center = { x: 0, z: 0, y:0 }
+// Shared by the interaction prompt and the authoritative simulation.
+export function nearbyStone(p, stones) {
+  let nearest = null, range = RULES.pickup
+  for (const stone of stones) {
+    if (stone.state !== 'loose' || Math.abs(p.y - stone.y) >= 0.75) continue
+    const d = distance(p, stone)
+    if (d < range) {
+      nearest = stone
+      range = d
+    }
+  }
+  return nearest
+}
+export const canStack = (p) => p.y <= 0.45 && distance(p, center) <= RULES.place
 export const ballRadius=.088
 export const gestures=['shout','wave','dance','taunt','clap','namaste']
-export const matchOptions={duration:[30,45,60,75,90,120,180],rounds:[1,2,3,4,5,6,8,10],attempts:[1,2,3,4,5],arena:arenas}
+// Only offer unbound keys. Movement, throwing, host controls and gestures keep their bindings.
+export const stoneKeys = [...'BEGHIJKLNOQRTUVXYZ'].map(letter => 'Key' + letter)
+  .concat(['Digit0', 'Digit7', 'Digit8', 'Digit9', 'Comma', 'Period', 'Slash', 'Semicolon', 'Quote', 'Minus', 'Equal', 'BracketLeft', 'BracketRight'])
+
+export const matchOptions = {
+  duration: [30, 45, 60, 75, 90, 120, 180],
+  rounds: [1, 2, 3, 4, 5, 6, 8, 10],
+  attempts: [1, 2, 3, 4, 5],
+  arena: arenas,
+  autoPick: [true, false],
+  autoStack: [true, false],
+  stoneKey: stoneKeys,
+}
 export function settings(input={}){
   const result={}
   for(const [key,choices] of Object.entries(matchOptions))result[key]=choices.includes(input?.[key])?input[key]:RULES[key]
@@ -53,7 +82,13 @@ export function move(p, input, dt) {
     if(p.stamina>.34)p.tired=false
   }
   const speed = (RULES.speed * factor) / amount
-  const blend = 1 - Math.exp(-dt * 18)
+  // Ground traction accelerates runners and brakes a reversal. In flight
+  // they keep take-off momentum, with limited steering for landing on props.
+  const air = p.vy !== 0
+  const sand = current === 'beach' && !p.y
+  const reversing = p.vx * input.x + p.vz * input.z < 0
+  const response = air ? (moving ? 4.6 : 1.65) : sand ? (moving ? 9 : 21) : reversing ? 10 : 15
+  const blend = 1 - Math.exp(-dt * response)
   for (const axis of ['x', 'z']) {
     const v = 'v' + axis
     const max = axis === 'x' ? RULES.width : RULES.depth

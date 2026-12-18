@@ -1,8 +1,11 @@
 import { newView, turn } from './view'
 import { create } from 'zustand'
 import { sound, voice, crowd } from './audio'
-import { idle, distance, RULES, settings, clamp, height } from '../shared/rules'
+import { idle, distance, RULES, settings, clamp, height, nearbyStone, canStack } from '../shared/rules'
 
+export const keyLabel = (key = RULES.stoneKey) => ({
+  Comma: ',', Period: '.', Slash: '/', Semicolon: ';', Quote: "'", Minus: '-', Equal: '=', BracketLeft: '[', BracketRight: ']',
+}[key] || key.replace(/^(Key|Digit)/, ''))
 export const practiceDefaults = () => ({ ...settings(), team: 1, skill: 1 })
 export const useUI = create(() => ({
   hud: null,
@@ -15,6 +18,7 @@ export const useUI = create(() => ({
   practiceSettings: practiceDefaults(),
   music: true,
   sensitivity: 1,
+  motion: 0.7,
   invert: false,
   locked: false,
 }))
@@ -36,6 +40,19 @@ export const runtime = {
 export function command(data) {
   if (runtime.local) runtime.local.command(runtime.local.players[0], data)
   else runtime.send?.(data)
+}
+// The room broadcast also precedes reconnects and rematches. A saved
+// practice preference must never override the rules in a multiplayer room.
+export function stoneControls(state) {
+  return state.mode === 'practice' ? state.practiceSettings : state.room?.options ?? RULES
+}
+export function handleStone() {
+  const state = useUI.getState()
+  const { hud } = state
+  const { autoPick, autoStack } = stoneControls(state)
+  if (suspended() || !hud || hud.out || hud.phase !== 'chase' || hud.me !== hud.attack) return
+  if (hud.carry ? autoStack : autoPick) return
+  command({ type: 'stone', action: hud.carry ? 'stack' : 'pick' })
 }
 export const power = () =>
   runtime.charging ? clamp((performance.now() - runtime.charging) / (1000 * RULES.chargeTime), 0, 1) : 0
@@ -66,7 +83,7 @@ export function suspended() {
 }
 export function interact() {
   if (suspended()) return
-  // Stones and the ball are collected by walking over them; Space only throws.
+  // Space only throws. Ball pickup is always automatic.
   if (runtime.state?.ball.owner === runtime.id) startCharge()
 }
 function startCharge() {
@@ -108,11 +125,8 @@ export function receive(s) {
     score: s.score,
     round: s.round,
     rounds: s.rounds,
-    near:
-      s.phase === 'chase' &&
-      (me.team === s.attack
-        ? s.stones.some((a) => a.state === 'loose' && distance(a, me) < RULES.pickup && Math.abs(a.y - me.y) < 0.75)
-        : !owner && distance(me, s.ball) < RULES.pickup && s.ball.y < me.y + 1.95),
+    near: s.phase === 'chase' && me.team === s.attack &&
+      (me.carry !== null ? canStack(me) : !!nearbyStone(me, s.stones)),
     time: s.time,
     turn: s.phase === 'serve' ? s.serveTime : null,
     attempts: s.attempts,
@@ -185,6 +199,7 @@ export function event(type, id) {
   }
 }
 export function reset() {
+  runtime.gait = null
   runtime.state = null
   runtime.view = newView()
   runtime.input = idle()

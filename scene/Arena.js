@@ -1,3 +1,5 @@
+import { scenery, shadeMap } from './materials'
+import GroundLife from './GroundLife'
 import Cover from './Cover'
 import Bazaar from './Bazaar'
 import Life from './Life'
@@ -79,7 +81,9 @@ function World({ arena }) {
     map = useMemo(() => (grounds[arena] || court)(), [arena]),
     theme = themeOf(arena)
   const pebbles = useMemo(() => Array.from({ length: 7 }, (_, i) => stone(i)), [])
-  const mat = useMemo(() => new T.MeshLambertMaterial({ vertexColors: true }), [])
+  const kitMat=useMemo(()=>new T.MeshStandardMaterial({vertexColors:true,roughness:.69,metalness:0}),[])
+  const mat = useMemo(() => scenery(env), [env])
+  const softShadow = useMemo(shadeMap, [])
   const { gl, camera, setDpr } = useThree()
   const [roster, setRoster] = useState([])
   const stones = useRef([]),
@@ -101,11 +105,14 @@ function World({ arena }) {
       unbind()
       ambient(false)
       map.dispose()
+      mat.map.dispose()
       mat.dispose()
+      softShadow.dispose()
+      kitMat.dispose()
       env.dispose()
       pebbles.forEach((p) => p.dispose())
     }
-  }, [gl, map, mat, env, pebbles, arena])
+  }, [gl, map, mat, kitMat, softShadow, env, pebbles, arena])
   function arc(mesh, data, count, size, every) {
     let k = 0
     for (let i = every - 1; i < count && k < DOTS; i += every, k++) {
@@ -128,7 +135,7 @@ function World({ arena }) {
     if (!me) return
     const get = (id) => r.nodes[id]?.group?.position
     const own = get(r.id) || me
-    follow(camera, r, s, me, own, dt)
+    follow(camera, r, s, me, own, dt, useUI.getState().motion)
     setListener(own.x, own.z, r.view.yaw)
     const b = s.ball,
       holder = b.owner && r.nodes[b.owner]?.ball,
@@ -163,16 +170,17 @@ function World({ arena }) {
       trail.current.instanceMatrix.needsUpdate = true
     } else history.list.forEach((v) => v.copy(ball.current.position))
     let n = 0
+    temp.rotation.set(-Math.PI / 2, 0, 0)
     function shade(v, size, y = 0) {
       temp.position.set(v.x, y + 0.018, v.z)
-      temp.scale.set(size, 0.01, size * 0.77)
+      temp.scale.set(size, size * 0.77, 1)
       temp.updateMatrix()
       shadows.current.setMatrixAt(n++, temp.matrix)
     }
     shade(ball.current.position, 0.2)
     for (const p of s.players) {
       const v = get(p.id)
-      if (v) shade(v, p.crouch ? 0.48 : 0.42, surface(p, 0.24))
+      if (v) shade(v, p.crouch ? 0.63 : 0.57, surface(p, 0.24))
     }
     s.stones.forEach((a, i) => {
       const m = stones.current[i],
@@ -192,6 +200,7 @@ function World({ arena }) {
       }
       if (a.state !== 'stack' || i === s.stones.findIndex((v) => v.state === 'stack')) shade(m.position, radius(i) * 1.15)
     })
+    temp.rotation.set(0, 0, 0)
     shadows.current.count = n
     shadows.current.instanceMatrix.needsUpdate = true
     // Slingshot preview: the arc grows with the wind-up. The last shot stays
@@ -200,9 +209,11 @@ function World({ arena }) {
     const aim = mine ? aiming(s, me) : null
     r.aim = aim
     dots.current.visible = marker.current.visible = mine && !!r.charging
+    r.projectedHit = false
     if (dots.current.visible) {
       const from = { x: own.x, y: me.y, z: own.z, crouch: me.crouch }
       const [count, end] = predict(fling(from, aim.yaw, aim.pitch, aim.power), s, r.path)
+      r.projectedHit = end !== 'ground'
       r.pathCount = count
       arc(dots.current, r.path, count, 0.055, Math.max(2, Math.ceil(count / DOTS)))
       const i = (count - 1) * 3
@@ -235,6 +246,7 @@ function World({ arena }) {
       <Cover arena={arena} />
       {arena === 'gully' ? <Bazaar /> : <Extras arena={arena} theme={theme} />}
       <Life arena={arena} theme={theme} />
+      <GroundLife arena={arena} />
       <fog attach="fog" args={theme.fog} />
       <hemisphereLight args={theme.hemi} />
       <directionalLight
@@ -258,7 +270,7 @@ function World({ arena }) {
         <meshLambertMaterial map={map} />
       </mesh>
       {roster.map((p, i) => (
-        <Player key={p.id} {...p} index={i} material={mat} />
+        <Player key={p.id} {...p} index={i} material={kitMat} />
       ))}
       {pebbles.map((geo, i) => (
         <group key={i}>
@@ -284,8 +296,8 @@ function World({ arena }) {
         <meshBasicMaterial color="#ffb2a0" transparent opacity={0.3} depthWrite={false} />
       </instancedMesh>
       <instancedMesh ref={shadows} args={[null, null, 18]} frustumCulled={false}>
-        <sphereGeometry args={[1, 16, 5]} />
-        <meshBasicMaterial transparent opacity={0.2} color="#411e30" depthWrite={false} />
+        <planeGeometry args={[2, 2]} />
+        <meshBasicMaterial map={softShadow} transparent opacity={0.38} depthWrite={false} />
       </instancedMesh>
       <instancedMesh ref={dots} args={[null, null, DOTS]} frustumCulled={false}>
         <sphereGeometry args={[1, 8, 6]} />

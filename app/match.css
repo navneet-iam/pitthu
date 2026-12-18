@@ -1,0 +1,683 @@
+/* Practice and preferences */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 3px solid #ffe277;
+  outline-offset: 3px;
+}
+.quickMatch {
+  background: #081932ed;
+  display: flex;
+  border-radius: 3cqw;
+  align-items: center;
+  border: 1px solid #d8eaff66;
+  box-shadow: 0 4px 8px #0004;
+}
+.quickMatch button:first-child {
+  flex: 1;
+  justify-content: start;
+  font: 700 5.1cqw/1 var(--display);
+  text-align: left;
+  text-transform: uppercase;
+  padding: 1.5cqw;
+  gap: 2.6cqw;
+}
+.quickMatch button:last-child {
+  width: 13cqw;
+  height: 10cqw;
+  border-left: 1px solid #ffffff30;
+  color: var(--gold);
+}
+.quickMatch img {
+  width: 18cqw;
+  height: 10.5cqw;
+  border-radius: 1.7cqw;
+  object-fit: cover;
+}
+.quickMatch small {
+  display: block;
+  margin-top: 0.85cqw;
+  font: 600 3.35cqw/1 Barlow;
+  text-transform: none;
+  color: #ccdcf0;
+}
+.preferences {
+  width: min(476px, 94vw);
+  padding: 24px;
+}
+.preferences .row {
+  padding: 11px 14px;
+}
+.panel .row[role='switch'] strong {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: #adbed6;
+  font-size: 14px;
+}
+.panel .row[role='switch'] strong:after {
+  content: '';
+  width: 34px;
+  height: 20px;
+  border-radius: 12px;
+  background: radial-gradient(circle at 10px 50%, #e0eaf4 6px, transparent 7px), #43516c;
+}
+.panel .row[aria-checked='true'] strong {
+  color: var(--gold);
+}
+.panel .row[aria-checked='true'] strong:after {
+  background: radial-gradient(circle at 24px 50%, #152238 6px, transparent 7px), var(--gold);
+}
+.chooser {
+  background: #08182d;
+  border-radius: 12px;
+  display: flex;
+  padding: 4px;
+  margin-bottom: 15px;
+}
+.chooser button {
+  flex: 1;
+  font-size: 15px;
+  padding: 10px 2px;
+  border-radius: 9px;
+  color: #bfcee0;
+}
+.chooser button[aria-pressed='true'] {
+  background: #294969;
+  color: white;
+  box-shadow: inset 0 1px #ffffff38;
+}
+.arenas .arena {
+  background-size: cover;
+  background-position: center;
+  min-height: 104px;
+}
+.preferences .matchOptions {
+  gap: 10px;
+  text-align: left;
+}
+.preferences .matchOptions label:last-child {
+  grid-column: 1/-1;
+}
+.preferences .matchOptions select {
+  margin-top: 4px;
+  padding: 8px;
+}
+.preferences .action {
+  margin-top: 18px;
+}
+
+/* Match overlay. Only the scoreboard and the current task sit on the centre line. */
+.hud {
+  --edge: max(18px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --top: max(18px, env(safe-area-inset-top));
+  --bottom: max(20px, env(safe-area-inset-bottom));
+}
+.hud > .square {
+  top: var(--top);
+  right: var(--edge);
+}
+.side0 {
+  --team: #ffcb35;
+}
+.side1 {
+  --team: #68ceff;
+}
+.scoreboard {
+  display: flex;
+  align-items: center;
+  position: absolute;
+  top: var(--top);
+  left: 50%;
+  transform: translateX(-50%);
+  filter: drop-shadow(0 3px 1px #0b142da6);
+}
+.teamScore {
+  width: 116px;
+  display: flex;
+  align-items: center;
+  justify-content: end;
+  padding: 0 16px;
+  gap: 16px;
+  height: 47px;
+  background: linear-gradient(115deg, #ffe57a, #ffb312);
+  color: #141f34;
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 12% 100%);
+  font: 700 19px/1 var(--display);
+  text-transform: uppercase;
+  text-align: center;
+}
+.teamScore.side1 {
+  flex-direction: row-reverse;
+  clip-path: polygon(0 0, 100% 0, 88% 100%, 0 100%);
+  background: linear-gradient(115deg, #1967d9, #2199f7);
+  color: white;
+}
+.teamScore strong {
+  font: 400 30px Anton;
+}
+.teamScore small,
+.matchClock small {
+  font: 800 10px/1 Barlow;
+  letter-spacing: 0.12em;
+  display: block;
+  margin-top: 2px;
+  text-transform: uppercase;
+}
+.matchClock {
+  text-align: center;
+  border: 1px solid #9abbd156;
+  background: linear-gradient(#203653, #0a162b);
+  padding: 7px 12px 5px;
+  border-radius: 8px;
+  min-width: 94px;
+  line-height: 1;
+  font: 400 23px/1.32 Anton;
+}
+.matchClock small {
+  color: #dbe9ff;
+}
+.matchClock.urgent {
+  color: #ff8465;
+}
+.matchInfo {
+  position: absolute;
+  top: var(--top);
+  left: var(--edge);
+  padding: 11px 16px 12px 13px;
+  border-left: 4px solid var(--team);
+  background: linear-gradient(110deg, #0a172cf7, #0a172cd1);
+  border-radius: 5px 11px 11px 5px;
+  display: grid;
+  gap: 5px;
+  font-size: 14px;
+  box-shadow: 0 3px 10px #09142f29;
+}
+.matchInfo b,
+.matchInfo > span {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.matchInfo b {
+  font: 700 19px/1 var(--display);
+  color: var(--team);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.matchInfo span span {
+  max-width: 115px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.possession {
+  background: radial-gradient(circle at 30% 30%, #ff9b79, #ff332a 58%, #a50b11);
+  border-radius: 50%;
+  width: 12px;
+  height: 12px;
+  margin: 0 1px;
+}
+.stones {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 3px;
+  margin: 5px 0 3px;
+}
+.stones i {
+  height: 5px;
+  border-radius: 1px;
+  background: #4b617c;
+}
+.stones .held {
+  background: #71edda;
+}
+.stones .stack {
+  background: var(--gold);
+}
+.hud .objective {
+  bottom: var(--bottom);
+  border-radius: 10px;
+  background: linear-gradient(#172844f2, #09172dee);
+  padding: 10px 22px;
+  white-space: nowrap;
+  line-height: 1.05;
+}
+.hud .objective small {
+  margin-top: 5px;
+  color: #e4effc;
+}
+.hud .stamina {
+  bottom: calc(var(--bottom) + 71px);
+}
+.hud kbd {
+  display: inline-block;
+  background: #ffffff16;
+  border: 1px solid #ffffff42;
+  font: 800 11px/1.25 Barlow;
+  padding: 1px 5px;
+  color: #ffe69a;
+  border-radius: 4px;
+}
+.tools {
+  position: absolute;
+  bottom: var(--bottom);
+}
+.shortcuts {
+  right: var(--edge);
+}
+.reactions {
+  left: var(--edge);
+}
+.toolButton,
+.reactionsList,
+.keyList {
+  background: #0e1c33e6;
+  border: 1px solid #ffffff50;
+  border-radius: 10px;
+  box-shadow: 0 3px 8px #08173236;
+  padding: 10px 13px;
+  font-size: 14px;
+}
+.keyList,
+.reactionsList {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  white-space: nowrap;
+}
+.keyList {
+  right: 0;
+  padding: 16px;
+  gap: 12px;
+}
+.keyList span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.reactionsList button {
+  padding: 8px 6px;
+  background: #ffffff0d;
+  border-radius: 6px;
+  justify-content: start;
+}
+.reactionsList button:hover {
+  background: #ffffff22;
+}
+.reactionsList kbd {
+  margin-left: auto;
+}
+@media (max-width: 760px), (max-height: 540px) {
+  .hud {
+    --top: max(9px, env(safe-area-inset-top));
+    --edge: max(10px, env(safe-area-inset-left), env(safe-area-inset-right));
+    --bottom: max(10px, env(safe-area-inset-bottom));
+  }
+  .teamScore {
+    width: 78px;
+    height: 38px;
+    font-size: 15px;
+    gap: 7px;
+    padding: 0 9px;
+  }
+  .teamScore strong {
+    font-size: 23px;
+  }
+  .teamScore small,
+  .matchClock small {
+    font-size: 9px;
+    letter-spacing: 0.04em;
+  }
+  .matchClock {
+    min-width: 71px;
+    font-size: 18px;
+    padding: 4px 7px;
+  }
+  .matchInfo {
+    font-size: 12px;
+    gap: 3px;
+    padding: 8px;
+  }
+  .matchInfo b {
+    font-size: 15px;
+  }
+  .matchInfo span span {
+    max-width: 80px;
+  }
+  .hud .objective {
+    font-size: 17px;
+    padding: 8px 11px;
+  }
+  .hud .objective small {
+    display: none;
+  }
+  .hud .stamina {
+    bottom: calc(var(--bottom) + 42px);
+  }
+  .shortcuts,
+  .reactions .toolButton span,
+  .reactions .toolButton kbd {
+    display: none;
+  }
+  .hud .hostPause {
+    top: calc(var(--top) + 50px);
+    right: var(--edge);
+  }
+  .hud .notice {
+    max-width: 84vw;
+    font-size: 16px;
+    top: 26%;
+  }
+}
+@media (max-width: 510px) {
+  .matchInfo {
+    top: calc(var(--top) + 56px);
+  }
+  .hud .objective {
+    max-width: 76vw;
+    white-space: normal;
+  }
+  .hud .notice {
+    top: 27%;
+  }
+  .preferences {
+    padding: 17px;
+  }
+  .arenas .arena {
+    min-height: 92px;
+  }
+  .arena small {
+    font-size: 10px;
+  }
+  .hud > .square {
+    padding: 0;
+    width: 36px;
+    height: 36px;
+  }
+  .teamScore {
+    width: 72px;
+  }
+}
+@media (pointer: coarse) {
+  .shortcuts,
+  .reactions .toolButton span,
+  .reactions kbd,
+  .hud .objective small {
+    display: none;
+  }
+  .reactions {
+    left: auto;
+    right: var(--edge);
+    bottom: auto;
+    top: calc(var(--top) + 96px);
+  }
+  .reactionsList {
+    top: 0;
+    bottom: auto;
+    right: calc(100% + 6px);
+    padding: 5px;
+    gap: 4px;
+  }
+  .reactionsList button {
+    padding: 9px 6px;
+  }
+  .toolButton {
+    padding: 11px;
+  }
+  .touch {
+    bottom: calc(var(--bottom) + 43px);
+  }
+  .hud .stamina {
+    bottom: calc(var(--bottom) + 50px);
+  }
+}
+@media (pointer: coarse) and (max-height: 540px) {
+  .touch {
+    bottom: var(--bottom);
+    left: 4%;
+    right: 4%;
+  }
+  .touch .jump,
+  .touch .crouch {
+    bottom: 86px;
+    width: 54px;
+    height: 54px;
+    padding: 5px;
+  }
+  .touch .crouch {
+    right: 69px;
+  }
+  .reactions {
+    left: var(--edge);
+    right: auto;
+    top: calc(var(--top) + 119px);
+  }
+  .reactionsList {
+    left: calc(100% + 6px);
+    right: auto;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::after,
+  *::before {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+@media (min-width: 511px) and (max-height: 790px) {
+  .preferences {
+    padding: 17px 22px;
+    max-height: 95dvh;
+    width: min(510px, 94vw);
+  }
+  .preferences h2 {
+    font-size: 27px;
+    margin: 0 0 12px;
+  }
+  .preferences .close {
+    top: 14px;
+  }
+  .preferences .arena {
+    min-height: 85px;
+  }
+  .preferences .matchOptions {
+    grid-template-columns: repeat(6, 1fr);
+    gap: 7px;
+    margin-top: 10px;
+  }
+  .preferences .matchOptions label {
+    grid-column: span 2;
+  }
+  .preferences .matchOptions label:nth-last-child(-n + 2) {
+    grid-column: span 3;
+  }
+  .preferences .action {
+    height: 48px;
+    margin: 13px 0 0;
+  }
+}
+.preferences .action svg:only-child {
+  width: 22px;
+  height: 22px;
+}
+.crosshair.linedUp i {
+  background: #84ffa3;
+  border-color: white;
+  box-shadow:
+    0 0 0 4px #2d7a4f99,
+    0 0 20px #4dff89;
+}
+@media (min-width: 850px) {
+  .panel.arranging {
+    width: min(920px, 95vw);
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    column-gap: 26px;
+    align-items: start;
+    max-height: 94dvh;
+  }
+  .arranging h2 {
+    grid-column: 1/-1;
+  }
+  .arranging .hostOptions {
+    grid-row: 2/6;
+  }
+  .arranging .arenas {
+    margin-top: 0;
+  }
+  .arranging .matchOptions {
+    text-align: left;
+  }
+  .arranging .code {
+    margin-top: 0;
+    padding: 12px;
+  }
+  .arranging .team h3 {
+    font-size: 18px;
+    margin-top: 12px;
+  }
+  .arranging .row {
+    margin-top: 5px;
+  }
+  .arranging > p {
+    margin: 14px 0 0;
+  }
+  .arranging .action {
+    margin: 12px 0 0;
+    height: 50px;
+  }
+}
+
+.stoneControls {
+  min-width: 0;
+  margin: 12px 0 10px;
+  border: 1px solid #85a7cd66;
+  border-radius: 13px;
+  padding: 3px 10px 10px;
+}
+.stoneControls legend {
+  padding: 0 6px;
+  color: var(--gold);
+  font: 700 16px var(--display);
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  text-align: left;
+}
+.stoneControls > div {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.panel .stoneControls .row {
+  font-size: 15px;
+  padding: 10px;
+  margin-top: 4px;
+  gap: 4px;
+}
+.stoneControls label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 9px 4px 0;
+  font-size: 15px;
+}
+.stoneControls small {
+  display: block;
+  color: #c5d8f0;
+  margin-top: 2px;
+}
+.stoneControls select {
+  font: 800 17px Barlow;
+  color: var(--gold);
+  background: #0c162d;
+  border: 1px solid #6687a7;
+  border-radius: 8px;
+  min-width: 76px;
+  padding: 8px 12px;
+  cursor: pointer;
+}
+.touch .stoneAction:disabled {
+  background: #132643b8;
+  color: #c2cddd;
+  border-color: #ffffff4d;
+}
+.hud .readyStone {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+.readyStone kbd {
+  font-size: 16px;
+  vertical-align: 2px;
+}
+@media (max-width: 428px) {
+  .panel .stoneControls .row {
+    font-size: 14px;
+    padding: 9px 6px;
+  }
+  .panel .stoneControls .row strong {
+    font-size: 0;
+    gap: 0;
+  }
+  .stoneControls small {
+    font-size: 11px;
+  }
+}
+@media (max-height: 760px) and (min-width: 510px) {
+  .preferences .row {
+    padding: 8px 12px;
+  }
+  .preferences label.row {
+    gap: 3px;
+  }
+}
+.stoneSummary {
+  display: block;
+  margin-top: 12px;
+  padding: 10px;
+  background: #0c162d;
+  border-radius: 10px;
+  font-size: 15px;
+}
+.stoneSummary b {
+  color: var(--gold);
+  margin-right: 10px;
+}
+.stoneSummary small {
+  display: block;
+  margin-top: 3px;
+  color: #c5d8f0;
+}
+.hostOptions .matchOptions {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.hostOptions .matchOptions select {
+  padding: 8px;
+}
+@media (max-width: 400px) {
+  .hostOptions .matchOptions label {
+    font-size: 12px;
+  }
+  .hostOptions .matchOptions select {
+    font-size: 14px;
+    padding: 7px 3px;
+  }
+}
+@media (max-height: 790px) {
+  .preferences:has(.arenas) .arena {
+    min-height: 72px;
+  }
+  .preferences:has(.arenas) .chooser {
+    margin-bottom: 8px;
+  }
+  .preferences .arenas {
+    margin-top: 8px;
+  }
+  .preferences .stoneControls {
+    margin: 6px 0 0;
+  }
+}

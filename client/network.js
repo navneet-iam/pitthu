@@ -1,4 +1,5 @@
 import { io } from 'socket.io-client'
+import { settings } from '../shared/rules'
 import { runtime as r, receive, reset, event, set, useUI } from './runtime'
 
 let socket
@@ -26,7 +27,7 @@ export function connect() {
   })
   socket.on('room', (room) => {
     if (room.paused||room.members.some((m) => !m.online))r.charging=0
-    set({ room })
+    set({ room: { ...room, options: settings(room.options) } })
   })
   socket.on('aborted', (error) => {
     reset()

@@ -184,8 +184,6 @@ export function sound(type, at, index = 0) {
     case 'land':
       tone(95, 50, 0.14, 0, 'sine', 0.6, out, 0.003)
       return noise(0.12, 0, 'lowpass', 600, 0.8, 0.4, out)
-    case 'step':
-      return noise(0.05, 0, 'bandpass', 700 + Math.random() * 600, 1.2, 0.11 + Math.random() * 0.05, out)
     case 'win':
       shehnai([0, 4, 7, 9, 7, 12, 11, 12])
       return
@@ -669,4 +667,24 @@ export function playMusic() {
     gain.gain.linearRampToValueAtTime(0.0001, t + 0.35)
     source.stop(t + 0.4)
   }
+}
+
+// Shoe impact, sole scuff and substrate resonance share a single spatial bus.
+// The stereo listener is already updated from the chase camera.
+export function footstep(kind, at, strength, side) {
+  if (!live() || strength < 0.05) return
+  const gain = strength * (0.88 + Math.random() * 0.21)
+  const pitch = (side ? 1.04 : 0.97) * (0.95 + Math.random() * 0.1)
+  const out = spot(at, gain)
+  const sand = kind === 'sand',
+    hard = kind === 'tile',
+    metal = kind === 'metal',
+    wood = kind === 'wood'
+  tone((hard ? 154 : 115) * pitch, 48, 0.118, 0, 'sine', sand ? 0.27 : 0.4, out, 0.002)
+  noise(0.069, 0, 'lowpass', hard ? 2400 : 950, 0.68, 0.55, out, 410, 0.002)
+  noise(sand ? 0.24 : 0.119, 0.02, 'bandpass', sand ? 3400 : 2150, 1.1, sand ? 0.45 : 0.26, out, 710)
+  if (metal || wood) {
+    tone((metal ? 693 : 280) * pitch, metal ? 660 : 231, metal ? 0.24 : 0.14, 0, 'triangle', 0.15, out, 0.002)
+    noise(0.09, 0.01, 'bandpass', metal ? 3700 : 1210, 3, 0.44, out)
+  } else if (!hard) noise(0.15, 0.052, 'highpass', 2500, 0.56, 0.092, out, 4600, 0.016)
 }
