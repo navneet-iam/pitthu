@@ -1,6 +1,6 @@
-# PITTHU – Gully Wars
+# NavtronPlay
 
-A two-team game of Seven Stones. The local server serves Next.js and Socket.IO on one port. Production can also use [Vercel and Railway](#deploy-on-vercel-and-railway). The practice opponent runs in the browser.
+The game library is at `/`. Select **Pitthu — Gully Wars** to open the two-team game of Seven Stones at `/pitthu`. The landing page loads independently of the game and its multiplayer client. The local server serves Next.js and Socket.IO on one port. Production can also use [Vercel and Railway](#deploy-on-vercel-and-railway). The practice opponent runs in the browser.
 
 [Watch a practice round with game audio](docs/gameplay.mp4) · [View a four-a-side match](docs/four-a-side.jpg)
 
@@ -10,7 +10,18 @@ Use Node 20.19 or later. Run `npm ci` and `npm run dev`, then open [localhost](h
 
 For LAN play, friends open the same server using its LAN address. For internet play, host the Node process behind HTTPS with WebSocket upgrades enabled. The server uses in-memory rooms. Restarting it clears games and sessions. Multiple instances would need shared session routing and room ownership.
 
-## Play
+## Opening and library
+
+The camera passes through basalt pillars, approaches Asha from behind and moves around her face. Her eyes open at 10.36–11.21 seconds. During a 29.7-second close-up the camera rises from below her eye line. Her smile turns to confusion, betrayal, pain, anger and a cold stare. Three lightning strikes illuminate the valley as daylight gives way to night. After a short pullback the camera enters a 26-second night orbit at 44.31 seconds. The eye, breathing, hair, cloth, particle and fog clocks continue through each orbit. Edit the camera and light cues in [portal/timeline.js](portal/timeline.js).
+
+Refreshing the library restarts the opening from the first frame and returns to the top. Scrolling and returning from a game preserve the previous viewing state. **Skip intro** goes straight to the night scene. **Replay intro** is available after the opening. Reduced-motion users start with a still night view and can replay the intro without lightning. The browser keeps the scene mounted while scrolling and suspends rendering in hidden tabs. If WebGL 2 is unavailable, a still from the scene keeps the library accessible.
+
+- The renderer uses the existing Three.js dependency, GLTFLoader, custom shaders and a cloth solver. Cinzel and Manrope are the new font packages. The [game development skills collection](https://github.com/gamedev-skills/awesome-gamedev-agent-skills) informed the camera, rendering and playtesting work.
+- Asha uses the same MakeHuman base as the Pitthu avatars. Her [head model](public/navtron/asha.glb) includes seven eyelid and expression morphs exported in Blender. The hair, eyes, ornaments, clothing and terrain are built in Three.js. The sky, rock textures, skin and music are listed in [asset credits](public/navtron/CREDITS.txt).
+- The landing page plays [flight.mp3](public/navtron/flight.mp3) from the public assets folder. On refresh the intro restarts and the music tries to play from 1:10 at the last nonzero volume. If the browser blocks autoplay, a **Sound on** button appears and the first click, tap or keypress starts the score. The music loops back to 1:10. To change the track, replace the file and adjust `cueSeconds` in [Sound.js](portal/Sound.js). Confirm you have permission to distribute the music before publishing.
+- To add a game, add an object to [portal/catalog.js](portal/catalog.js) with a unique `id`, `title`, `subtitle`, `description`, `genre`, `players`, `thumbnail`, `artwork`, `route` and `status`. For a local game, create the corresponding Next.js page. Use `coming-soon` until its destination works, then switch to `playable`. The card and its link are rendered automatically.
+
+## Play Pitthu
 
 - Click the guest name to change it. **Play online** joins an open public lobby. **Create room** makes a private five-character code, and others use **Join room**. **Practice vs bot** runs the game against bots in your browser. Use two tabs to try both sides on one machine.
 - Gold attacks first. The attacker on serve has ten seconds per try. Running out of tries loses the round. Teammates take turns throwing. Once the tower falls, everyone can move.
@@ -79,7 +90,7 @@ On touch screens, use the joystick to move, swipe on the open court to look, and
 
 ## Deploy on Vercel and Railway
 
-For this update, deploy Railway first so the server understands the new room-wide stone controls. The lobby sends each setting as a separate change. The updated server accepts both individual changes and the full settings sent by older clients. Deploy Vercel from the same revision so movement prediction matches the server.
+The library and opening are frontend changes. An existing Railway service running the matching Pitthu game code needs no configuration change for this update.
 
 Push this folder to one GitHub repository. Include the root Dockerfile, package-lock.json and shared directory. Use the repository root on both platforms. Avoid committing local environment files.
 
@@ -87,10 +98,10 @@ Push this folder to one GitHub repository. Include the root Dockerfile, package-
 2. In the service settings, choose **Networking → Public Networking → Generate Domain**. Open the resulting HTTPS URL with `/health` appended and check for `{"ok":true}`. Browser connections stay disabled until step 4. See [Railway domains](https://docs.railway.com/networking/domains/working-with-domains).
 3. **Vercel** — Import the same repository with the [Next.js preset](https://vercel.com/docs/frameworks/full-stack/nextjs). Use the root project and `npm run build`. Set the production variable `NEXT_PUBLIC_GAME_SERVER_URL` to the Railway public origin, for example `https://pitthu-production.up.railway.app`. Deploy and copy the stable Vercel production origin. [Next.js embeds this value during the build](https://nextjs.org/docs/app/guides/environment-variables), so redeploy Vercel after any URL change.
 4. In Railway service variables set `FRONTEND_ORIGIN` to the exact Vercel production origin, for example `https://pitthu.vercel.app`. Apply the changes and let the service redeploy. To support multiple domains, list the exact origins separated by commas. Include the scheme with no path. Only add preview domains you intend to allow.
-5. Open the production frontend in two tabs and check for **Server online**. Create a private room in one, join using its code in the other, then ready both players. If it stays on Connecting, check the two origins, the backend health URL and both deployment logs.
+5. Open the production frontend in two tabs. Select **Explore games**, open the Pitthu card and check for **Server online** on the game screen. Create a private room in one, join using its code in the other, then ready both players. If it stays on Connecting, check the two origins, the backend health URL and both deployment logs.
 
 The Docker image starts `node server/index.js --backend`. For a manual backend start use `npm run start:server` with `FRONTEND_ORIGIN` set. Leave `NEXT_PUBLIC_GAME_SERVER_URL` unset for single-server local development. A backend redeploy clears all active matches.
 
 ## Verification
 
-Run `npm test` for physics, pickup and rebuild, movement limits, tags and room integration. It also covers jumping onto cover, the ball stopping on cover, room options, slingshot throw aim and its power cap, an aimed throw breaking the tower, ducking under the takht, sprinting until winded, safety behind the wall, and every gesture. It also checks that every arena layout is mirrored and clear of spawns and the tower, that a bot match finishes in every arena without anyone stuck inside cover, that sand bounces lower than tiles, and that the host can move players between teams and pick the arena. The room test uses real Socket.IO connections with shorter timers and covers eight seats, a ninth guest, resume, public matchmaking, synchronized results and rematch.
+Run `npm test` to check the catalog, eye opening, night lighting, camera continuity, physics, pickup and rebuild, movement limits, tags and room integration. It also covers jumping onto cover, the ball stopping on cover, room options, slingshot throw aim and its power cap, an aimed throw breaking the tower, ducking under the takht, sprinting until winded, safety behind the wall, and every gesture. It also checks that every arena layout is mirrored and clear of spawns and the tower, that a bot match finishes in every arena without anyone stuck inside cover, that sand bounces lower than tiles, and that the host can move players between teams and pick the arena. The room test uses real Socket.IO connections with shorter timers and covers eight seats, a ninth guest, resume, public matchmaking, synchronized results and rematch.

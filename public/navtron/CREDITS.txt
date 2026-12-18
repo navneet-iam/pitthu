@@ -1,0 +1,20 @@
+NavtronPlay opening scene — third-party assets
+
+asha.glb and skin.webp
+  Asha's head is adapted from the MakeHuman base mesh and female macro targets.
+  The face includes custom Blink, Resolve, Smile, Question, Hurt, Jaw and Snarl morphs exported from Blender.
+  https://github.com/makehumancommunity/makehuman
+  Skin adapted from Toigo's young female freckles texture, MakeHuman Community.
+  https://static.makehumancommunity.org/assets/assetpacks/skins01.html
+  Both source assets are CC0.
+
+flight.mp3
+  Hans Zimmer, “Flight” (supplied soundtrack).
+
+sky.webp
+  "Belfast Sunset (Pure Sky)" HDRI from Poly Haven (https://polyhaven.com), CC0.
+  Changes: cropped to the visible band and tone-compressed to 8 bits.
+
+rock-color.webp, rock-normal.webp, rock-rough.webp
+  "Rock Face 03" texture set from Poly Haven (https://polyhaven.com), CC0.
+  Changes: re-encoded as WebP.

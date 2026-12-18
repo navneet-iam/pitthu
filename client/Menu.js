@@ -168,6 +168,7 @@ export function Menu({ name, open, sound, toggle }) {
         </nav>
       </div>
       <footer>
+        <a href="/#games" className="help libraryBack">‹  All games</a>
         <div className={'status ' + (online ? 'ok' : '')}>
           <i />
           {online ? 'Server online' : 'Connecting…'}

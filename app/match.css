@@ -681,3 +681,14 @@ select:focus-visible {
     margin: 6px 0 0;
   }
 }
+.libraryBack {
+  color: white;
+  display: flex;
+  align-items: center;
+  text-decoration: none;
+  white-space: pre;
+}
+@media (max-width: 550px) {
+  footer .status {display: none}
+  .libraryBack {font-size: 14px}
+}
